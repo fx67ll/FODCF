@@ -147,7 +147,8 @@
       <el-table-column label="记录更新者" align="center" prop="updateBy" min-width="100" show-overflow-tooltip>
         <template slot-scope="scope">{{ formatAuditActor(scope.row.updateBy) }}</template>
       </el-table-column>
-      <el-table-column label="记录更新时间" align="center" prop="updateTime" width="150" class-name="dortmund-nowrap-cell">
+      <el-table-column label="记录更新时间" align="center" prop="updateTime" width="150" class-name="dortmund-nowrap-cell"
+        sortable>
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.updateTime, "{y}-{m}-{d} {h}:{i}:{s}") }}</span>
         </template>
@@ -156,7 +157,7 @@
         <template slot-scope="scope">{{ formatAuditActor(scope.row.createBy) }}</template>
       </el-table-column>
       <el-table-column label="记录创建时间" align="center" prop="createTime" fixed="right" width="150"
-        class-name="dortmund-nowrap-cell">
+        class-name="dortmund-nowrap-cell" sortable>
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.createTime, "{y}-{m}-{d} {h}:{i}:{s}") }}</span>
         </template>

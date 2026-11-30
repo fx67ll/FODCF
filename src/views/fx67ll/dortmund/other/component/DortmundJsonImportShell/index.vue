@@ -138,7 +138,10 @@
           <el-button size="small" class="json-import-btn" type="warning" plain icon="el-icon-refresh-left"
             :disabled="importing || !rawJson.trim()" @click="$emit('clear')">清空</el-button>
           <el-button size="small" class="json-import-btn" type="success" plain icon="el-icon-magic-stick"
-            :loading="parsing" :disabled="!rawJson.trim() || importing" @click="$emit('parse')">解析并校验</el-button>
+            :loading="parsing" :disabled="!rawJson.trim() || importing" @click="$emit('parse')">本地解析预检</el-button>
+          <el-button v-if="hasBackendValidation" size="small" class="json-import-btn" type="danger" plain
+            icon="el-icon-circle-check" :loading="backendValidating" :disabled="!parsed || importing"
+            @click="$emit('backend-validate')">后端校验</el-button>
           <el-button size="small" class="json-import-btn is-import" type="primary" icon="el-icon-upload2"
             :loading="importing" :disabled="!selectedCount" @click="openImportConfirm">确认导入 {{ selectedCount }}
             条</el-button>
@@ -153,10 +156,10 @@
           <span class="json-import-confirm-mark"><i class="el-icon-warning-outline"></i></span>
           <div class="json-import-confirm-copy">
             <strong>将写入 {{ selectedCount }} 条{{ entityLabel }}</strong>
-            <p>当前仅完成本地解析与勾选，数据库中尚未产生任何记录。确认后才会提交服务端校验并写入；任一条失败整批回滚。</p>
+            <p>当前仅完成本地解析、可选后端校验与勾选，数据库中尚未产生任何记录。确认后才会提交服务端复核并写入；任一条失败整批回滚。</p>
             <div class="json-import-confirm-stats">
               <span><b>{{ selectedCount }}</b> 条已选择</span>
-              <span><b>{{ validCount }}</b> 条通过前端预检</span>
+              <span><b>{{ validCount }}</b> 条通过当前校验</span>
             </div>
           </div>
         </div>
@@ -198,6 +201,9 @@ export default {
     invalidCount: { type: Number, default: 0 },
     selectedCount: { type: Number, default: 0 },
     hasPrompt: { type: Boolean, default: false },
+    hasBackendValidation: { type: Boolean, default: false },
+    backendValidating: { type: Boolean, default: false },
+    backendValidated: { type: Boolean, default: false },
   },
   data() {
     return {
@@ -256,6 +262,16 @@ export default {
     },
     handleFileChange(file) {
       this.$emit("file-change", file);
+    },
+    // 修正无效行时保留原始 JSON，切回粘贴视图并聚焦输入框，避免用户重新查找内容。
+    focusRawInput() {
+      this.localSourceType = "paste";
+      this.$nextTick(() => {
+        const textarea = this.$el.querySelector(".json-import-paste textarea");
+        if (!textarea) return;
+        textarea.scrollIntoView({ behavior: "smooth", block: "center" });
+        textarea.focus({ preventScroll: true });
+      });
     },
     openImportConfirm() {
       if (this.importing || !this.selectedCount) return;

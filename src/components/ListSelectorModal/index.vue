@@ -24,8 +24,9 @@
             </el-select>
             <el-date-picker v-else-if="field.type === 'datetimerange'" v-model="searchForm[field.key]"
               type="datetimerange" value-format="yyyy-MM-dd HH:mm:ss" range-separator="-"
-              :start-placeholder="field.startPlaceholder || '开始时间'" :end-placeholder="field.endPlaceholder || '结束时间'"
-              clearable class="list-selector-search-control is-range" />
+              :default-time="['00:00:00', '23:59:59']" :start-placeholder="field.startPlaceholder || '开始时间'"
+              :end-placeholder="field.endPlaceholder || '结束时间'" clearable
+              class="list-selector-search-control is-range" />
             <el-input v-else v-model="searchForm[field.key]" :placeholder="field.placeholder" clearable
               class="list-selector-search-control" @keyup.enter.native="handleSearch" />
           </el-form-item>
@@ -72,7 +73,8 @@
               </template>
             </el-table-column>
             <el-table-column v-for="column in columns" :key="column.prop" :label="column.label" :prop="column.prop"
-              :min-width="column.minWidth || 120" align="center" :show-overflow-tooltip="!column.slot">
+              :min-width="column.minWidth || 120" align="center" :show-overflow-tooltip="!column.slot"
+              :sortable="Boolean(column.sortable)" :sort-method="column.sortMethod">
               <template slot-scope="scope">
                 <!-- 状态、金额等业务单元格可注入具名插槽，通用选择器仍负责筛选、分页与选中逻辑。 -->
                 <slot v-if="column.slot" :name="column.slot" :row="scope.row" :value="scope.row[column.prop]" />

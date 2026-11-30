@@ -428,6 +428,28 @@
         :can-view-reason="hasRemarkQueryPermission" />
       <return-analysis-result v-else :combination="combinationDetail" :batch="combinationBatchContext"
         :can-view-reason="hasRemarkQueryPermission" />
+      <template slot="footer">
+        <el-tooltip :disabled="!combinationDetail.planLinked" content="已被方案计划引用的回报组合不能调整采用状态"
+          placement="top">
+          <span class="return-detail-review-action">
+            <el-button type="success" plain icon="el-icon-check"
+              :disabled="Boolean(combinationDetail.planLinked) || combinationDetail.adoptedFlag === 'Y'"
+              :loading="reviewingId === combinationDetail.combinationId"
+              v-hasPermi="['dortmund:return:review']" @click="handleReview(combinationDetail, 'Y')">采用</el-button>
+          </span>
+        </el-tooltip>
+        <el-tooltip :disabled="!combinationDetail.planLinked" content="已被方案计划引用的回报组合不能调整为不采用"
+          placement="top">
+          <span class="return-detail-review-action">
+            <el-button type="danger" plain icon="el-icon-close"
+              :disabled="Boolean(combinationDetail.planLinked) || combinationDetail.adoptedFlag !== 'Y'"
+              :loading="reviewingId === combinationDetail.combinationId"
+              v-hasPermi="['dortmund:return:review']" @click="handleReview(combinationDetail, 'N')">不采用</el-button>
+          </span>
+        </el-tooltip>
+        <el-button class="dortmund-theme-cancel" icon="el-icon-close"
+          @click="combinationVisible = false">关闭</el-button>
+      </template>
     </dortmund-detail-drawer>
 
     <dortmund-match-selector-modal :visible.sync="matchSelectorVisible" multiple :selected-items="selectedMatches"
@@ -1202,6 +1224,14 @@ export default {
         this.candidateList = this.candidateList.map((item) => item.combinationId === combination.combinationId
           ? { ...item, adoptedFlag, verificationStatus: DORTMUND_RETURN_VERIFICATION_STATUS.unverified }
           : item);
+        if (this.combinationVisible
+          && String(this.combinationDetail.combinationId) === String(combination.combinationId)) {
+          this.combinationDetail = {
+            ...this.combinationDetail,
+            adoptedFlag,
+            verificationStatus: DORTMUND_RETURN_VERIFICATION_STATUS.unverified,
+          };
+        }
         this.selectedCandidateIds = this.selectedCandidateIds.filter((id) => id !== combination.combinationId);
       }).catch(() => {
       }).finally(() => {
@@ -1250,6 +1280,13 @@ export default {
 <style lang="scss" scoped>
 .return-analysis-page {
   margin: 0 auto;
+}
+
+/* 详情底部审核动作保持与关闭按钮同一行，禁用时仍能通过外层 span 展示说明。 */
+.return-detail-review-action {
+  display: inline-flex;
+  margin-right: 10px;
+  vertical-align: middle;
 }
 
 .analysis-hero {

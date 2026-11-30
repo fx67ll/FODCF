@@ -130,14 +130,14 @@
               <dict-tag :options="dict.type.sys_normal_disable" :value="scope.row.teamStatus" />
             </template>
           </el-table-column>
-          <el-table-column label="球队排序" align="center" prop="teamSort" width="96" sortable="teamSort"
+          <el-table-column label="球队排序" align="center" prop="teamSort" width="96" sortable
             :sort-orders="['descending', 'ascending']" />
           <el-table-column label="球队备注" align="center" prop="teamRemark" min-width="200"
             :show-overflow-tooltip="true" />
           <el-table-column label="记录创建者" align="center" prop="createBy" min-width="100" show-overflow-tooltip>
             <template slot-scope="scope">{{ formatAuditActor(scope.row.createBy) }}</template>
           </el-table-column>
-          <el-table-column label="记录创建时间" align="center" prop="createTime" width="150"
+          <el-table-column label="记录创建时间" align="center" prop="createTime" width="150" sortable
             class-name="dortmund-nowrap-cell">
             <template slot-scope="scope">
               <span>{{ parseTime(scope.row.createTime, "{y}-{m}-{d} {h}:{i}:{s}") }}</span>
@@ -146,7 +146,7 @@
           <el-table-column label="记录更新者" align="center" prop="updateBy" min-width="100" show-overflow-tooltip>
             <template slot-scope="scope">{{ formatAuditActor(scope.row.updateBy) }}</template>
           </el-table-column>
-          <el-table-column label="记录更新时间" align="center" prop="updateTime" width="150"
+          <el-table-column label="记录更新时间" align="center" prop="updateTime" width="150" sortable
             class-name="dortmund-nowrap-cell">
             <template slot-scope="scope">
               <span>{{ parseTime(scope.row.updateTime, "{y}-{m}-{d} {h}:{i}:{s}") }}</span>
@@ -239,7 +239,7 @@
 
       <dortmund-detail-card title='球队备注' icon='el-icon-document' tone='green'>
         <div class='dortmund-detail-text-block team-detail-remark'>{{ displayValue(detailData.teamRemark, '暂无备注')
-          }}</div>
+        }}</div>
       </dortmund-detail-card>
 
       <dortmund-detail-card title='记录轨迹' subtitle='归属、创建与最近更新' icon='el-icon-time' tone='green'>

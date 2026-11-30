@@ -92,14 +92,15 @@
             <dict-tag :options="dict.type.fx67ll_dortmund_status" :value="scope.row.seasonStatus" />
           </template>
         </el-table-column>
-        <el-table-column label="赛季排序" align="center" prop="seasonSort" width="96" sortable="seasonSort"
+        <el-table-column label="赛季排序" align="center" prop="seasonSort" width="96" sortable
           :sort-orders="['descending', 'ascending']" />
         <el-table-column label="赛季备注" align="center" prop="seasonRemark" min-width="200"
           :show-overflow-tooltip="true" />
         <el-table-column label="记录创建者" align="center" prop="createBy" min-width="100" show-overflow-tooltip>
           <template slot-scope="scope">{{ formatAuditActor(scope.row.createBy) }}</template>
         </el-table-column>
-        <el-table-column label="记录创建时间" align="center" prop="createTime" width="150" class-name="dortmund-nowrap-cell">
+        <el-table-column label="记录创建时间" align="center" prop="createTime" width="150" class-name="dortmund-nowrap-cell"
+          sortable>
           <template slot-scope="scope">
             <span>{{ parseTime(scope.row.createTime, "{y}-{m}-{d} {h}:{i}:{s}") }}</span>
           </template>
@@ -107,7 +108,8 @@
         <el-table-column label="记录更新者" align="center" prop="updateBy" min-width="100" show-overflow-tooltip>
           <template slot-scope="scope">{{ formatAuditActor(scope.row.updateBy) }}</template>
         </el-table-column>
-        <el-table-column label="记录更新时间" align="center" prop="updateTime" width="150" class-name="dortmund-nowrap-cell">
+        <el-table-column label="记录更新时间" align="center" prop="updateTime" width="150" class-name="dortmund-nowrap-cell"
+          sortable>
           <template slot-scope="scope">
             <span>{{ parseTime(scope.row.updateTime, "{y}-{m}-{d} {h}:{i}:{s}") }}</span>
           </template>

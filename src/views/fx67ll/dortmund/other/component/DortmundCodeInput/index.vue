@@ -1,8 +1,8 @@
 <template>
   <!-- 业务编码输入：保留手工录入，并提供符合表结构约束的一键生成入口 -->
   <div class="dortmund-code-field">
-    <el-input :value="value" :maxlength="maxlength" :show-word-limit="showWordLimit" :disabled="disabled"
-      :placeholder="placeholder" class="dortmund-code-input" @input="$emit('input', $event)"
+    <el-input ref="codeInput" :value="value" :maxlength="maxlength" :show-word-limit="showWordLimit"
+      :disabled="disabled" :placeholder="placeholder" class="dortmund-code-input" @input="$emit('input', $event)"
       @blur="$emit('blur', $event)" />
     <el-button native-type="button" class="dortmund-code-generate-btn" icon="el-icon-magic-stick" :disabled="disabled"
       :title="generateTip" :aria-label="generateTip" @click="handleGenerate">
@@ -61,6 +61,13 @@ export default {
       this.$emit("input", generatedCode);
       this.$emit("change", generatedCode);
       this.$emit("generated", generatedCode);
+      // 生成后选中编码文本，用户可直接覆盖；不支持选中时静默忽略。
+      this.$nextTick(() => {
+        const input = this.$refs.codeInput;
+        if (input && typeof input.select === "function") {
+          input.select();
+        }
+      });
     },
   },
 };

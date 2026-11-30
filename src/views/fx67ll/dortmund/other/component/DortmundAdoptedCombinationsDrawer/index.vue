@@ -21,10 +21,10 @@
           <span v-else class="adopted-combination-title is-empty">未命名组合</span>
         </template>
       </el-table-column>
-      <el-table-column label="预计回报" minWidth="120" align="center" header-align="center">
+      <el-table-column label="预计回报" prop="estimatedReturn" minWidth="120" align="center" header-align="center">
         <template slot-scope="scope">{{ formatMoneyDisplay(scope.row.estimatedReturn) }}</template>
       </el-table-column>
-      <el-table-column label="偏差金额" minWidth="120" align="center" header-align="center">
+      <el-table-column label="偏差金额" prop="deviationAmount" minWidth="120" align="center" header-align="center">
         <template slot-scope="scope">
           <span :class="['adopted-combination-deviation', deviationTone(scope.row.deviationAmount)]">
             <i v-if="deviationIcon(scope.row.deviationAmount)" :class="deviationIcon(scope.row.deviationAmount)"></i>
@@ -32,12 +32,12 @@
           </span>
         </template>
       </el-table-column>
-      <el-table-column label="核验状态" minWidth="120" align="center" header-align="center">
+      <el-table-column label="核验状态" prop="verificationStatus" minWidth="120" align="center" header-align="center">
         <template slot-scope="scope">
           <dortmund-verification-status-tag :status="scope.row.verificationStatus" />
         </template>
       </el-table-column>
-      <el-table-column label="记录创建时间" minWidth="170" align="center" header-align="center">
+      <el-table-column label="记录创建时间" prop="createTime" minWidth="170" align="center" header-align="center" sortable>
         <template slot-scope="scope">
           {{ parseTime(scope.row.createTime, '{y}-{m}-{d} {h}:{i}:{s}') || '-' }}
         </template>

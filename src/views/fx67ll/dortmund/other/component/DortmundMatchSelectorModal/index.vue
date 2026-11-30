@@ -119,6 +119,8 @@ export default {
           label: "比赛时间",
           prop: "matchTime",
           minWidth: 160,
+          // 选择器客户端排序只影响当前已加载页，不改变后端默认比赛时间升序口径。
+          sortable: true,
           formatter: (row) => this.parseTime(row.matchTime, "{y}-{m}-{d} {h}:{i}:{s}") || "-",
         },
       ],

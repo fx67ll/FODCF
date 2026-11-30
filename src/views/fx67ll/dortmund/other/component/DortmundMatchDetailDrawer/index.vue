@@ -1,7 +1,7 @@
 <template>
   <dortmund-detail-drawer :visible.sync="drawerVisible" title="比赛详情"
     :subtitle="detail.matchCode ? `比赛编码 · ${detail.matchCode}` : '查看对阵、状态与审计信息'" icon="el-icon-football" tone="green"
-    size="840px" feature="match" :loading="loading" :level="level" :shifted="adoptedVisible">
+    size="840px" feature="match" :loading="loading" :level="level" :shifted="adoptedVisible || quickResultVisible">
     <dortmund-detail-card v-if="hasStage" title="对阵舞台" icon="el-icon-football" tone="green">
       <dortmund-detail-block variant="versus" tone="green" :home="detail.homeTeamName" :away="detail.awayTeamName"
         :items="versusFields" />
@@ -57,11 +57,15 @@
       <dortmund-record-trail :items="recordTrail" empty-text="暂无比赛记录轨迹" />
     </dortmund-detail-card>
     <template slot="footer">
+      <el-button type="success" plain icon="el-icon-edit-outline" v-hasPermi="['dortmund:match:edit']"
+        @click="quickResultVisible = true">录入赛果</el-button>
       <el-button class="dortmund-theme-cancel" icon="el-icon-close" @click="drawerVisible = false">关闭</el-button>
     </template>
 
     <dortmund-adopted-combinations-drawer :visible.sync="adoptedVisible" :match-id="detail.matchId"
       :match-label="matchLabel" :level="nestedDrawerLevel" />
+    <dortmund-quick-match-result-drawer :visible.sync="quickResultVisible" :match-id="detail.matchId" :snapshot="detail"
+      :level="nestedDrawerLevel" @saved="handleQuickResultSaved" />
   </dortmund-detail-drawer>
 </template>
 
@@ -73,6 +77,8 @@ import DortmundDetailBlock from "@/views/fx67ll/dortmund/other/component/Dortmun
 import DortmundRecordTrail from "@/views/fx67ll/dortmund/other/component/DortmundRecordTrail/index";
 import DortmundAdoptedCombinationsDrawer
   from "@/views/fx67ll/dortmund/other/component/DortmundAdoptedCombinationsDrawer/index";
+import DortmundQuickMatchResultDrawer
+  from "@/views/fx67ll/dortmund/other/component/DortmundQuickMatchResultDrawer/index";
 import { DORTMUND_DRAWER_LAYOUT, splitDortmundOddsResult }
   from "@/views/fx67ll/dortmund/other/config/moduleConfig";
 
@@ -82,7 +88,7 @@ export default {
   dicts: ["sys_notice_status", "fx67ll_match_result", "fx67ll_dortmund_odds_type"],
   components: {
     DortmundDetailDrawer, DortmundDetailCard, DortmundDetailBlock, DortmundRecordTrail,
-    DortmundAdoptedCombinationsDrawer
+    DortmundAdoptedCombinationsDrawer, DortmundQuickMatchResultDrawer
   },
   props: {
     visible: { type: Boolean, default: false },
@@ -96,6 +102,7 @@ export default {
       loading: false,
       detail: {},
       adoptedVisible: false,
+      quickResultVisible: false,
     };
   },
   computed: {
@@ -214,6 +221,16 @@ export default {
         .map((token) => this.selectDictLabel(options, token) || token);
       return labels.length ? labels.join("、") : "未登记";
     },
+    // 快捷录入保存后同步详情展示，并向宿主列表透传，便于其按需刷新当前页。
+    handleQuickResultSaved(payload) {
+      this.detail = {
+        ...this.detail,
+        matchResult: payload.matchResult,
+        oddsResult: payload.oddsResult,
+      };
+      this.loadDetail();
+      this.$emit("result-updated", payload);
+    },
   },
 };
 </script>
@@ -254,6 +271,7 @@ export default {
 }
 
 @media screen and (max-width: 980px) {
+
   .match-detail-metric-grid,
   .match-detail-field-grid,
   .match-detail-schedule ::v-deep .metric-grid {

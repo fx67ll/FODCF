@@ -310,8 +310,9 @@ export const DORTMUND_MATCH_IMPORT_FIELDS = Object.freeze([
   {
     key: "seasonName",
     label: "赛季名称",
-    required: true,
-    description: "填写平台赛季管理中的完整名称",
+    required: false,
+    description:
+      "选填的来源标签；导入时统一采用当前账号排序首个可用赛季，不使用此值查找赛季",
   },
   {
     key: "homeTeamCode",
@@ -323,7 +324,8 @@ export const DORTMUND_MATCH_IMPORT_FIELDS = Object.freeze([
     key: "homeTeamName",
     label: "主队名称",
     required: false,
-    description: "编码为空时按当前账号可见球队名称唯一匹配",
+    description:
+      "编码为空时先精确匹配当前账号可见球队；未命中仅返回唯一相似候选，须人工确认或手动选择",
   },
   {
     key: "awayTeamCode",
@@ -335,7 +337,8 @@ export const DORTMUND_MATCH_IMPORT_FIELDS = Object.freeze([
     key: "awayTeamName",
     label: "客队名称",
     required: false,
-    description: "编码为空时按当前账号可见球队名称唯一匹配",
+    description:
+      "编码为空时先精确匹配当前账号可见球队；未命中仅返回唯一相似候选，须人工确认或手动选择",
   },
   {
     key: "matchTime",
@@ -471,9 +474,9 @@ export function buildDortmundMatchImportPrompt(baseDate = new Date()) {
     "1. 独立核对赛事官方赛程、俱乐部公告及权威赛事平台信息；比赛时间、主客队、主场信息存在冲突时，以赛事官方来源为准。同时核对中国体彩官方开售清单，无法确认开售状态或赛程信息存疑的场次，一律不输出。",
     "2. 同一场比赛仅输出一次，严禁重复录入；禁止编造任何比赛、球队、赛季、时间、场馆、编码或备注信息，所有输出内容必须有可核验的公开来源。",
     '3. 输出内容必须是纯 JSON 对象，顶层必须填写 "type": "match"，并仅包含 type 与 matches 两个字段；严禁输出 Markdown 代码块、任何解释文字、前后缀说明、代码注释或多余标点，输出结果必须可直接被标准 JSON 解析器读取。',
-    "4. matches 数组中的每个对象必须包含全部标准字段，不得缺省；所有未知字段统一使用空字符串 '' 填充，严禁使用 null、undefined 等其他值；赛季名称、主客队名称、比赛时间、比赛状态为必填项，不得留空。",
-    "5. seasonName 使用完整中文赛季命名，格式为「XXXX-XXXX赛季」（如「2026-2027赛季」）；不确定具体赛季时，按采集窗口所属的官方赛季规范补全，严禁虚构不存在的赛季。",
-    "6. homeTeamName、awayTeamName 使用国内通行的标准中文球队名；homeTeamCode、awayTeamCode 仅在你 100% 确认 Dortmund 平台编码时填写，否则一律留空，由导入校验逻辑按名称自动匹配。",
+    "4. matches 数组中的每个对象必须包含全部标准字段，不得缺省；所有未知字段统一使用空字符串 '' 填充，严禁使用 null、undefined 等其他值；主客队名称或编码、比赛时间、比赛状态为必填项，不得留空。",
+    "5. seasonName 仅作为来源赛事标签，可留空或填写采集到的完整联赛/杯赛赛季名称，不得虚构平台赛季；所有记录导入时由系统统一采用当前账号排序首个可用赛季，不按 seasonName 查找。",
+    "6. homeTeamName、awayTeamName 使用国内通行的标准中文球队名；homeTeamCode、awayTeamCode 仅在你 100% 确认 Dortmund 平台编码时填写，否则一律留空，由导入校验逻辑先按名称精确匹配。未精确命中时系统可能返回唯一相似候选，但不会自动采用，最终由用户在导入预览中确认或手动选择平台球队。",
     '7. matchCode 一律留空，由导入系统自动生成；matchStatus 固定填写字符串 "0"，不得修改为其他值。',
     "8. matchTime 统一使用 yyyy-MM-dd HH:mm:ss 格式，时区强制为 Asia/Shanghai；海外赛事必须先完成时区换算后再输出。",
     "9. 未开赛的赛程，matchResult、multiplierResult 一律留空；matchVenue 仅在官方信息明确可核验时填写，不确定则留空。",
@@ -490,7 +493,7 @@ export function buildDortmundMatchImportPrompt(baseDate = new Date()) {
         matches: [
           {
             matchCode: "",
-            seasonName: "2026-2027赛季德甲联赛",
+            seasonName: "",
             homeTeamCode: "",
             homeTeamName: "示例主队",
             awayTeamCode: "",
@@ -546,7 +549,7 @@ export function buildDortmundMatchImportTemplate(baseDate = new Date()) {
       matches: [
         {
           matchCode: "",
-          seasonName: "2026-2027赛季德甲联赛",
+          seasonName: "",
           homeTeamCode: "",
           homeTeamName: "示例主队",
           awayTeamCode: "",

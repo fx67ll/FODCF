@@ -110,7 +110,16 @@
             </transition>
           </div>
           <div class="dl-toolbar-side">
-            <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+            <right-toolbar :showSearch.sync="showSearch" @queryTable="getList">
+              <template slot="after-refresh">
+                <el-tooltip v-if="canImportMatchResult" content="复制赛果导入 AI 提示词" placement="top">
+                  <span class="dl-toolbar-copy">
+                    <el-button size="mini" circle icon="el-icon-copy-document" :disabled="!ids.length"
+                      @click="copyMatchResultPrompt" />
+                  </span>
+                </el-tooltip>
+              </template>
+            </right-toolbar>
           </div>
         </div>
 
@@ -174,7 +183,7 @@
             <el-table-column label="记录创建者" align="center" prop="createBy" min-width="100" show-overflow-tooltip>
               <template slot-scope="scope">{{ formatAuditActor(scope.row.createBy) }}</template>
             </el-table-column>
-            <el-table-column label="记录创建时间" align="center" prop="createTime" width="150"
+            <el-table-column label="记录创建时间" align="center" prop="createTime" width="150" sortable
               class-name="dortmund-nowrap-cell">
               <template slot-scope="scope">
                 <span>{{ parseTime(scope.row.createTime, "{y}-{m}-{d} {h}:{i}:{s}") }}</span>
@@ -183,13 +192,13 @@
             <el-table-column label="记录更新者" align="center" prop="updateBy" min-width="100" show-overflow-tooltip>
               <template slot-scope="scope">{{ formatAuditActor(scope.row.updateBy) }}</template>
             </el-table-column>
-            <el-table-column label="记录更新时间" align="center" prop="updateTime" width="150"
+            <el-table-column label="记录更新时间" align="center" prop="updateTime" width="150" sortable
               class-name="dortmund-nowrap-cell">
               <template slot-scope="scope">
                 <span>{{ parseTime(scope.row.updateTime, "{y}-{m}-{d} {h}:{i}:{s}") }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="比赛时间" align="center" prop="matchTime" width="150" fixed="right"
+            <el-table-column label="比赛时间" align="center" prop="matchTime" width="150" fixed="right" sortable
               class-name="dortmund-nowrap-cell">
               <template slot-scope="scope">
                 <span>{{ parseTime(scope.row.matchTime, '{y}-{m}-{d} {h}:{i}:{s}') }}</span>
@@ -224,7 +233,8 @@
         @saved="getList" />
     </transition>
 
-    <dortmund-detail-drawer :visible.sync="matchDetailVisible" :shifted="adoptedCombinationVisible" title="比赛详情"
+    <dortmund-detail-drawer :visible.sync="matchDetailVisible"
+      :shifted="adoptedCombinationVisible || quickResultVisible" title="比赛详情"
       :subtitle="matchDetailData.matchCode ? `比赛编码 · ${matchDetailData.matchCode}` : '查看对阵、状态与审计信息'"
       icon="el-icon-football" tone="green" size="840px" feature="match" :loading="matchDetailLoading">
       <dortmund-detail-card v-if='hasMatchStage' title='对阵舞台' icon='el-icon-football' tone='green'>
@@ -266,9 +276,14 @@
         <dortmund-record-trail :items='matchRecordTrail' empty-text='暂无比赛记录轨迹' />
       </dortmund-detail-card>
       <template slot="footer">
+        <el-button type="success" plain icon="el-icon-edit-outline" v-hasPermi="['dortmund:match:edit']"
+          @click="quickResultVisible = true">录入赛果</el-button>
         <el-button class="dortmund-theme-cancel" icon="el-icon-close" @click="matchDetailVisible = false">关闭</el-button>
       </template>
     </dortmund-detail-drawer>
+
+    <dortmund-quick-match-result-drawer :visible.sync="quickResultVisible" :match-id="matchDetailData.matchId"
+      :snapshot="matchDetailData" @saved="handleQuickMatchResultSaved" />
 
     <dortmund-adopted-combinations-drawer :visible.sync="adoptedCombinationVisible"
       :match-id="adoptedCombinationMatch.matchId" :match-label="adoptedCombinationLabel" />
@@ -278,7 +293,8 @@
 
     <match-odds-drawer :visible.sync="oddsDrawerVisible" :match="oddsDrawerMatch" @refresh="getList" />
     <match-info-drawer :visible.sync="infoDrawerVisible" :match="infoDrawerMatch" @refresh="getList" />
-    <dortmund-match-import-drawer :visible.sync="matchImportVisible" @imported="handleMatchImported" />
+    <dortmund-match-import-drawer ref="matchImportDrawer" :visible.sync="matchImportVisible"
+      @imported="handleMatchImported" />
 
   </div>
 </template>
@@ -303,10 +319,11 @@ import DortmundUsageHeatBadge from "@/views/fx67ll/dortmund/other/component/Dort
 import DortmundResultEmptyTag from "@/views/fx67ll/dortmund/other/component/DortmundResultEmptyTag/index";
 import DortmundExportMenu from "@/views/fx67ll/dortmund/other/component/DortmundExportMenu/index";
 import DortmundMatchImportDrawer from "@/views/fx67ll/dortmund/other/component/DortmundMatchImportDrawer/index";
+import DortmundQuickMatchResultDrawer
+  from "@/views/fx67ll/dortmund/other/component/DortmundQuickMatchResultDrawer/index";
 import {
   DORTMUND_PAGINATION,
   DORTMUND_FILTER_UNREGISTERED_VALUE,
-  DORTMUND_RETURN_CONFIG,
   resolveDortmundLeagueTheme,
   splitDortmundOddsResult,
 } from "@/views/fx67ll/dortmund/other/config/moduleConfig";
@@ -321,7 +338,7 @@ export default {
     MatchEditScene, DortmundTeamOptionSelector, DortmundSeasonSelect, MatchOddsDrawer, MatchInfoDrawer,
     DortmundDetailDrawer, DortmundDetailCard, DortmundActionButton, DortmundDetailBlock, DortmundRecordTrail,
     DortmundAdoptedCombinationsDrawer, DortmundTeamDetailDrawer, DortmundOddsResultTags, DortmundUsageHeatBadge,
-    DortmundResultEmptyTag, DortmundExportMenu, DortmundMatchImportDrawer
+    DortmundResultEmptyTag, DortmundExportMenu, DortmundMatchImportDrawer, DortmundQuickMatchResultDrawer
   },
   mixins: [filterAutoQuery],
   computed: {
@@ -512,6 +529,7 @@ export default {
       infoDrawerMatch: null,
       // 比赛只读详情抽屉与当前列表快照
       matchDetailVisible: false,
+      quickResultVisible: false,
       matchDetailLoading: false,
       matchDetailData: {},
       // 已采用组合抽屉：列表页与详情页共用同一个简化列表和组合详情入口。
@@ -522,10 +540,12 @@ export default {
       teamDetailSnapshot: {},
       // JSON 导入侧边抽屉：预览、勾选和后端整批校验均在共享组件内完成。
       matchImportVisible: false,
+      // 保留当前勾选行快照，供刷新按钮右侧的赛果提示词复制按钮注入平台比赛编码。
+      selectedMatches: [],
     };
   },
   created() {
-    // 初次进入展示前 7 天至未来 23 天的赛程，与“只看有效数据”口径一致。
+    // 初次进入展示当前时间前 7 天至当前时间的赛程，并保持默认待补录口径。
     this.daterangeMatchTime = this.buildValidMatchTimeRange();
     this.getList();
   },
@@ -566,15 +586,13 @@ export default {
         this.$refs.queryForm.clearValidate();
       }
     },
-    // 有效数据窗口向前回看 7 天，并沿用分析选场的 23 天前瞻区间。
+    // 有效数据窗口从当前时间向前回看 7 天，截止当前时间。
     buildValidMatchTimeRange() {
       const now = new Date();
       const start = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-      const end = new Date(now.getTime()
-        + DORTMUND_RETURN_CONFIG.matchSelectionWindowDays * 24 * 60 * 60 * 1000);
       return [
         this.parseTime(start, "{y}-{m}-{d} {h}:{i}:{s}"),
-        this.parseTime(end, "{y}-{m}-{d} {h}:{i}:{s}"),
+        this.parseTime(now, "{y}-{m}-{d} {h}:{i}:{s}"),
       ];
     },
     /** 查询比赛记录列表 */
@@ -653,8 +671,16 @@ export default {
     // 多选框选中数据
     handleSelectionChange(selection) {
       this.ids = selection.map(item => item.matchId)
+      this.selectedMatches = [...selection]
       this.single = selection.length !== 1
       this.multiple = !selection.length
+    },
+    // 已选比赛直接复制赛果导入提示词，不打开抽屉；内容与导入 JSON 内的赛果提示词完全一致。
+    copyMatchResultPrompt() {
+      const drawer = this.$refs.matchImportDrawer;
+      if (drawer) {
+        drawer.copyResultImportPrompt(this.selectedMatches);
+      }
     },
     /** 新增按钮操作：进入编排场景 */
     handleAdd() {
@@ -732,6 +758,15 @@ export default {
       }).finally(() => {
         this.matchDetailLoading = false;
       });
+    },
+    // 快捷录入成功后同步详情快照并刷新当前列表，保留分页与筛选条件。
+    handleQuickMatchResultSaved(payload) {
+      this.matchDetailData = {
+        ...this.matchDetailData,
+        matchResult: payload.matchResult,
+        oddsResult: payload.oddsResult,
+      };
+      this.getList();
     },
     // 在侧边面板查看并维护当前比赛关联的信息点，避免跳转页面
     handleInfoPoints(row) {
@@ -843,6 +878,13 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+/* 刷新按钮右侧的赛果提示词复制入口，保持公共工具栏按钮间距。 */
+.dl-toolbar-copy {
+  display: inline-block;
+  margin-left: 10px;
+  vertical-align: middle;
+}
+
 /* 总览场景球队名称列：主客队双色胶囊，便于快速区分对阵双方 */
 .match-team-name {
   display: inline-block;

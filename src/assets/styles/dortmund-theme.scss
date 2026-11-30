@@ -21,6 +21,10 @@ $dortmund-theme-overlay-scopes: ".list-selector-drawer", ".team-option-drawer",
   ".return-image-preview-dialog", ".plan-image-preview-dialog",
   ".dortmund-theme-popper";
 
+/* 仅控件作用域：比赛倍率抽屉只接管输入/选择控件，保留其按钮原有语义色 */
+$dortmund-theme-control-scopes: $dortmund-theme-overlay-scopes,
+  ".match-odds-drawer", ".manual-ai-dialog";
+
 @mixin dortmund-theme-tint($percent, $fallback) {
   background-color: $fallback;
 
@@ -98,7 +102,7 @@ $dortmund-theme-overlay-scopes: ".list-selector-drawer", ".team-option-drawer",
 
 /* ---------- 输入框焦点：统一替换 Element 默认蓝色 ---------- */
 #{$dortmund-theme-page-scopes},
-#{$dortmund-theme-overlay-scopes} {
+#{$dortmund-theme-control-scopes} {
   .el-input__inner:hover,
   .el-textarea__inner:hover,
   .el-range-editor.el-input__inner:hover {
@@ -118,7 +122,7 @@ $dortmund-theme-overlay-scopes: ".list-selector-drawer", ".team-option-drawer",
 
 /* ---------- 选择控件：开关/单选/复选全部走主题绿 ---------- */
 #{$dortmund-theme-page-scopes},
-#{$dortmund-theme-overlay-scopes} {
+#{$dortmund-theme-control-scopes} {
   .el-switch.is-checked .el-switch__core {
     border-color: $dortmund-theme-green;
     background-color: $dortmund-theme-green;
@@ -129,6 +133,12 @@ $dortmund-theme-overlay-scopes: ".list-selector-drawer", ".team-option-drawer",
   .el-checkbox__input.is-indeterminate .el-checkbox__inner {
     border-color: $dortmund-theme-green;
     background-color: $dortmund-theme-green;
+  }
+
+  .el-radio__input.is-focus .el-radio__inner,
+  .el-checkbox__input.is-focus .el-checkbox__inner {
+    border-color: $dortmund-theme-green;
+    box-shadow: 0 0 0 3px rgba(46, 204, 113, 0.14);
   }
 
   .el-radio__input.is-checked + .el-radio__label,

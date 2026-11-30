@@ -23,7 +23,10 @@ export default {
       return this.$store.state.tagsView.cachedViews;
     },
     key() {
-      return this.$route.path;
+      // 仅多开标签页按完整地址生成独立实例，避免同一路由的多个分析批次共享页面状态。
+      return this.$route.meta && this.$route.meta.allowDuplicateTab
+        ? this.$route.fullPath
+        : this.$route.path;
     },
   },
 };

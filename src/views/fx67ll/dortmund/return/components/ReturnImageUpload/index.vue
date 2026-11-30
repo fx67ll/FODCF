@@ -2,10 +2,7 @@
   <div v-loading="busy" class="return-image-manager">
     <div class="image-manager-head">
       <span class="image-manager-count">已上传 {{ imageCount }}/{{ limit }}</span>
-      <span v-if="planLinked" class="image-manager-state image-manager-state--locked">
-        <i class="el-icon-lock"></i>计划引用，只读
-      </span>
-      <span v-else-if="!isAdopted" class="image-manager-state">
+      <span v-if="!isAdopted" class="image-manager-state">
         <i class="el-icon-info"></i>采用后可上传
       </span>
       <span v-else-if="imageCount >= limit" class="image-manager-state">
@@ -69,10 +66,6 @@ export default {
       type: String,
       default: "",
     },
-    planLinked: {
-      type: Boolean,
-      default: false,
-    },
     canUpload: {
       type: Boolean,
       default: false,
@@ -103,11 +96,11 @@ export default {
       return this.adoptedFlag === "Y";
     },
     canAdd() {
-      return Boolean(this.combinationId && this.canUpload && this.isAdopted && !this.planLinked
+      return Boolean(this.combinationId && this.canUpload && this.isAdopted
         && this.imageCount + this.uploadingCount < this.limit);
     },
     canDelete() {
-      return Boolean(this.combinationId && this.canUpload && this.isAdopted && !this.planLinked);
+      return Boolean(this.combinationId && this.canUpload && this.isAdopted);
     },
     busy() {
       return this.uploadingCount > 0 || this.deletingId !== null;
@@ -122,13 +115,11 @@ export default {
       return this.visibleImages.map((image) => this.resolveUrl(image.objectKey));
     },
     emptyHint() {
-      if (this.planLinked) return "组合已被方案计划引用，图片区只读";
       if (!this.isAdopted) return "采用该组合后可上传图片";
       if (!this.canUpload) return "当前账号没有组合图片维护权限";
       return "暂无组合图片";
     },
     tipText() {
-      if (this.planLinked) return "解除方案计划关联后可继续维护图片。";
       if (!this.isAdopted) return "图片归属当前已采用组合，请先完成采用。";
       return `每条组合最多${this.limit}张，仅支持 JPG、JPEG、PNG、GIF、BMP，单张不超过 ${this.fileSize}MB；删除失败会进入后台回收重试。`;
     },

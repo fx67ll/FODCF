@@ -14,8 +14,8 @@
         <el-button type="success" plain icon="el-icon-time" size="mini" @click="openHistoryDrawer">
           查看历史记录
         </el-button>
-        <el-button v-hasPermi="['dortmund:return:monitor:query']" type="warning" plain icon="el-icon-monitor" size="mini"
-          @click="openAsyncMonitor">
+        <el-button v-hasPermi="['dortmund:return:monitor:query']" type="warning" plain icon="el-icon-monitor"
+          size="mini" @click="openAsyncMonitor">
           异步任务监控
         </el-button>
         <el-button type="danger" plain icon="el-icon-delete" size="mini" @click="openOrphanImageDrawer"
@@ -142,7 +142,7 @@
           <el-table-column type="selection" width="46" fixed="left" />
           <el-table-column label="回报组合标题" prop="combinationTitle" align="center" width="330" show-overflow-tooltip
             fixed="left" />
-          <el-table-column label="场次" align="center" width="80" fixed="left">
+          <el-table-column label="场次" prop="matchCount" align="center" width="80" fixed="left">
             <template slot-scope="scope">
               <el-button v-if="scope.row.matchCount > 0" type="text" class="dortmund-theme-text combination-match-count"
                 :title="`查看组合内 ${scope.row.matchCount || 0} 场比赛`" @click="handleCombinationDetail(scope.row)"
@@ -153,10 +153,10 @@
             </template>
           </el-table-column>
           <el-table-column label="组合倍率" align="center" prop="combinedOdds" width="100" />
-          <el-table-column label="预计回报" align="center" width="100">
+          <el-table-column label="预计回报" align="center" prop="estimatedReturn" width="100">
             <template slot-scope="scope">{{ formatMoneyDisplay(scope.row.estimatedReturn) }}</template>
           </el-table-column>
-          <el-table-column label="偏差金额" align="center" width="100">
+          <el-table-column label="偏差金额" align="center" prop="deviationAmount" width="100">
             <template slot-scope="scope">
               <span :class="['deviation-amount', deviationTone(scope.row.deviationAmount)]">
                 <i v-if="deviationIcon(scope.row.deviationAmount)"
@@ -165,7 +165,7 @@
               </span>
             </template>
           </el-table-column>
-          <el-table-column label="AI置信度" align="center" width="100">
+          <el-table-column label="AI置信度" align="center" prop="aiConfidence" width="100">
             <template slot-scope="scope">
               <span :class="['combination-confidence', { 'is-empty': scope.row.aiConfidence == null }]">
                 {{ formatConfidence(scope.row.aiConfidence) }}
@@ -179,12 +179,12 @@
               </span>
             </template>
           </el-table-column>
-          <el-table-column label="核验状态" align="center" width="100" fixed="right">
+          <el-table-column label="核验状态" align="center" prop="verificationStatus" width="100" fixed="right">
             <template slot-scope="scope">
               <dortmund-verification-status-tag :status="scope.row.verificationStatus" />
             </template>
           </el-table-column>
-          <el-table-column label="采用状态" align="center" width="100" fixed="right">
+          <el-table-column label="采用状态" align="center" prop="adoptedFlag" width="100" fixed="right">
             <template slot-scope="scope">
               <el-tag :type="scope.row.adoptedFlag === 'Y' ? 'success' : 'info'" size="mini">
                 {{ scope.row.adoptedFlag === "Y" ? "已采用" : "未采用" }}
@@ -192,29 +192,31 @@
             </template>
           </el-table-column>
           <el-table-column label="组合编码" prop="combinationCode" align="center" width="200" show-overflow-tooltip />
-          <el-table-column label="模式" align="center" width="100">
+          <el-table-column label="模式" align="center" prop="generationMode" width="100">
             <template slot-scope="scope">{{ formatGenerationMode(scope.row.generationMode) }}</template>
           </el-table-column>
-          <el-table-column label="批次状态" align="center" width="100">
+          <el-table-column label="批次状态" align="center" prop="generationStatus" width="100">
             <template slot-scope="scope">
               <dict-tag :options="dict.type.fx67ll_ai_analysis_status || []" :value="scope.row.generationStatus" />
             </template>
           </el-table-column>
-          <el-table-column label="审核时间" align="center" width="160" class-name="dortmund-nowrap-cell">
+          <el-table-column label="审核时间" align="center" prop="reviewTime" width="160" class-name="dortmund-nowrap-cell">
             <template slot-scope="scope">{{ parseTime(scope.row.reviewTime, "{y}-{m}-{d} {h}:{i}:{s}") || "-"
             }}</template>
           </el-table-column>
           <el-table-column label="记录创建者" align="center" prop="createBy" width="100" show-overflow-tooltip>
             <template slot-scope="scope">{{ formatAuditActor(scope.row.createBy) }}</template>
           </el-table-column>
-          <el-table-column label="记录创建时间" align="center" width="150" class-name="dortmund-nowrap-cell">
+          <el-table-column label="记录创建时间" align="center" prop="createTime" width="150" class-name="dortmund-nowrap-cell"
+            sortable>
             <template slot-scope="scope">{{ parseTime(scope.row.createTime, "{y}-{m}-{d} {h}:{i}:{s}") || "-"
             }}</template>
           </el-table-column>
           <el-table-column label="记录更新者" align="center" prop="updateBy" width="100" show-overflow-tooltip>
             <template slot-scope="scope">{{ formatAuditActor(scope.row.updateBy) }}</template>
           </el-table-column>
-          <el-table-column label="记录更新时间" align="center" width="150" class-name="dortmund-nowrap-cell">
+          <el-table-column label="记录更新时间" align="center" prop="updateTime" width="150" class-name="dortmund-nowrap-cell"
+            sortable>
             <template slot-scope="scope">{{ parseTime(scope.row.updateTime, "{y}-{m}-{d} {h}:{i}:{s}") || "-"
             }}</template>
           </el-table-column>
@@ -223,9 +225,12 @@
               <dortmund-action-button label="详情" icon="el-icon-document" action="detail"
                 @click="handleCombinationDetail(scope.row)" v-hasPermi="['dortmund:return:query']" />
               <dortmund-action-button v-if="scope.row.adoptedFlag !== 'Y'" label="采用" icon="el-icon-check"
-                action="adopt" :loading="reviewingId === scope.row.combinationId" @click="handleReview(scope.row, 'Y')"
+                action="adopt" :disabled="Boolean(scope.row.planLinked)"
+                :title="scope.row.planLinked ? '已被方案计划引用，不能调整采用状态' : '采用'"
+                :loading="reviewingId === scope.row.combinationId" @click="handleReview(scope.row, 'Y')"
                 v-hasPermi="['dortmund:return:review']" />
               <dortmund-action-button v-else label="不采用" icon="el-icon-close" action="reject"
+                :disabled="Boolean(scope.row.planLinked)" :title="scope.row.planLinked ? '已被方案计划引用，不能调整采用状态' : '不采用'"
                 :loading="reviewingId === scope.row.combinationId" @click="handleReview(scope.row, 'N')"
                 v-hasPermi="['dortmund:return:review']" />
               <dortmund-action-button v-if="scope.row.adoptedFlag === 'Y'" label="核验倍率赛果" icon="el-icon-circle-check"
@@ -247,7 +252,7 @@
 
     <dortmund-detail-drawer :visible.sync="generationVisible" title="生成批次详情"
       :subtitle="generationDetail.generationCode ? `批次编码 · ${generationDetail.generationCode}` : '查看批次状态、业务输入与生成组合'"
-      icon="el-icon-time" tone="green" size="820px" :loading="generationLoading" feature="return">
+      icon="el-icon-time" tone="green" size="1160px" :loading="generationLoading" feature="return">
       <dortmund-detail-card title="批次概览" icon="el-icon-data-analysis" tone="green">
         <dortmund-detail-block variant='metric' tone='green' :items='generationMetricItems' />
       </dortmund-detail-card>
@@ -283,7 +288,7 @@
           <el-table-column label="回报组合标题" prop="combinationTitle" header-align="center" width="260"
             show-overflow-tooltip />
           <el-table-column label="预计回报" header-align="center" align="center" prop="estimatedReturn" width="100" />
-          <el-table-column label="偏差金额" header-align="center" align="center" width="100">
+          <el-table-column label="偏差金额" header-align="center" align="center" prop="deviationAmount" width="100">
             <template slot-scope="scope">
               <span :class="['deviation-amount', deviationTone(scope.row.deviationAmount)]">
                 <i v-if="deviationIcon(scope.row.deviationAmount)"
@@ -292,28 +297,39 @@
               </span>
             </template>
           </el-table-column>
-          <el-table-column label="AI置信度" header-align="center" align="center" width="100">
+          <el-table-column label="AI置信度" header-align="center" align="center" prop="aiConfidence" width="100">
             <template slot-scope="scope">{{ formatConfidence(scope.row.aiConfidence) }}</template>
           </el-table-column>
-          <el-table-column label="AI风险提示" header-align="center" prop="riskNotes" min-width="160"
+          <el-table-column label="AI风险提示" header-align="center" prop="riskNotes" min-width="180"
             show-overflow-tooltip />
-          <el-table-column label="采用状态" header-align="center" align="center" width="104" fixed="right">
+          <el-table-column label="采用状态" header-align="center" align="center" prop="adoptedFlag" width="100"
+            fixed="right">
             <template slot-scope="scope">
               <el-tag :type="scope.row.adoptedFlag === 'Y' ? 'success' : 'info'" size="mini">
                 {{ scope.row.adoptedFlag === "Y" ? "已采用" : "未采用" }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="核验状态" header-align="center" align="center" width="110" fixed="right">
+          <el-table-column label="核验状态" header-align="center" align="center" prop="verificationStatus" width="110"
+            fixed="right">
             <template slot-scope="scope">
               <dortmund-verification-status-tag :status="scope.row.verificationStatus" />
             </template>
           </el-table-column>
           <el-table-column label="操作" header-align="center" align="center" class-name="dortmund-action-column"
-            width="68" fixed="right">
+            width="110" fixed="right">
             <template slot-scope="scope">
               <dortmund-action-button label="查看" icon="el-icon-document" action="detail"
                 @click="handleCombinationDetail(scope.row)" />
+              <dortmund-action-button v-if="scope.row.adoptedFlag !== 'Y'" label="采用" icon="el-icon-check"
+                action="adopt" :disabled="Boolean(scope.row.planLinked)"
+                :title="scope.row.planLinked ? '已被方案计划引用，不能调整采用状态' : '采用'"
+                :loading="reviewingId === scope.row.combinationId" v-hasPermi="['dortmund:return:review']"
+                @click="handleReview(scope.row, 'Y')" />
+              <dortmund-action-button v-else label="不采用" icon="el-icon-close" action="reject"
+                :disabled="Boolean(scope.row.planLinked)" :title="scope.row.planLinked ? '已被方案计划引用，不能调整采用状态' : '不采用'"
+                :loading="reviewingId === scope.row.combinationId" v-hasPermi="['dortmund:return:review']"
+                @click="handleReview(scope.row, 'N')" />
             </template>
           </el-table-column>
         </el-table>
@@ -392,8 +408,8 @@
           <div class="history-table-wrap">
             <el-table v-loading="batchLoading" :data="batchList" row-key="generationId" size="small"
               class="history-table">
-              <el-table-column label="批次编码" prop="generationCode" min-width="170" show-overflow-tooltip fixed="left" />
-              <el-table-column label="模式" align="center" width="108">
+              <el-table-column label="批次编码" prop="generationCode" min-width="175" show-overflow-tooltip fixed="left" />
+              <el-table-column label="模式" align="center" prop="generationMode" width="100">
                 <template slot-scope="scope">{{ formatGenerationMode(scope.row.generationMode) }}</template>
               </el-table-column>
               <el-table-column label="状态" align="center" prop="generationStatus" width="100">
@@ -401,21 +417,22 @@
                   <dict-tag :options="dict.type.fx67ll_ai_analysis_status" :value="scope.row.generationStatus" />
                 </template>
               </el-table-column>
-              <el-table-column label="批次类型" align="center" width="150">
+              <el-table-column label="批次类型" align="center" width="130">
                 <template slot-scope="scope">
                   <el-tag :type="generationTaskType(scope.row).type" size="mini">
                     {{ generationTaskType(scope.row).label }}
                   </el-tag>
                 </template>
               </el-table-column>
-              <el-table-column label="基础金额" align="center" prop="inputAmount" width="110" />
-              <el-table-column label="目标金额" align="center" prop="targetAmount" width="110" />
-              <el-table-column label="组合数" align="center" prop="generatedCount" width="84" />
-              <el-table-column label="完成时间" align="center" width="160" class-name="dortmund-nowrap-cell">
+              <el-table-column label="基础金额" align="center" prop="inputAmount" width="100" />
+              <el-table-column label="目标金额" align="center" prop="targetAmount" width="100" />
+              <el-table-column label="组合数" align="center" prop="generatedCount" width="80" />
+              <el-table-column label="完成时间" align="center" prop="finishedTime" width="150" fixed="right"
+                class-name="dortmund-nowrap-cell">
                 <template slot-scope="scope">{{ parseTime(scope.row.finishedTime, "{y}-{m}-{d} {h}:{i}:{s}") || "-"
                 }}</template>
               </el-table-column>
-              <el-table-column label="操作" align="center" class-name="dortmund-action-column" width="122" fixed="right">
+              <el-table-column label="操作" align="center" class-name="dortmund-action-column" width="120" fixed="right">
                 <template slot-scope="scope">
                   <dortmund-action-button label="详情" icon="el-icon-document" action="detail"
                     v-hasPermi="['dortmund:return:query']" @click="handleGenerationDetail(scope.row)" />
@@ -544,8 +561,9 @@
             <span class="return-drawer-chip">更新于 {{ asyncMonitorRefreshLabel }}</span>
             <el-button size="mini" type="success" plain icon="el-icon-refresh" :loading="asyncMonitorLoading"
               @click="refreshAsyncMonitor(false)">刷新</el-button>
-            <el-button v-hasPermi="['dortmund:return:monitor:cleanup']" size="mini" type="danger" plain icon="el-icon-delete"
-              :loading="asyncMonitorCleanupLoading" @click="handleAsyncMonitorCleanup">清理异常</el-button>
+            <el-button v-hasPermi="['dortmund:return:monitor:cleanup']" size="mini" type="danger" plain
+              icon="el-icon-delete" :loading="asyncMonitorCleanupLoading"
+              @click="handleAsyncMonitorCleanup">清理异常</el-button>
           </div>
         </div>
       </template>
@@ -610,8 +628,8 @@
             <el-table-column label="最新备注" prop="generationRemark" min-width="190" show-overflow-tooltip />
             <el-table-column label="操作" width="128" align="center" fixed="right" class-name="dortmund-action-column">
               <template slot-scope="scope">
-                <el-button v-hasPermi="['dortmund:return:monitor:stop']" type="text" size="mini" class="async-monitor-stop"
-                  :loading="asyncMonitorStopLoadingId === scope.row.generationId"
+                <el-button v-hasPermi="['dortmund:return:monitor:stop']" type="text" size="mini"
+                  class="async-monitor-stop" :loading="asyncMonitorStopLoadingId === scope.row.generationId"
                   @click="handleStopAsyncTask(scope.row)">停止</el-button>
                 <el-button type="text" size="mini" @click="handleGenerationDetail(scope.row)">详情</el-button>
               </template>
@@ -671,6 +689,22 @@
       </dortmund-detail-card>
 
       <template slot="footer">
+        <el-tooltip :disabled="!combinationDetail.planLinked" content="已被方案计划引用的回报组合不能调整采用状态" placement="top">
+          <span class="return-detail-review-action">
+            <el-button type="success" plain icon="el-icon-check"
+              :disabled="Boolean(combinationDetail.planLinked) || combinationDetail.adoptedFlag === 'Y'"
+              :loading="reviewingId === combinationDetail.combinationId" v-hasPermi="['dortmund:return:review']"
+              @click="handleReview(combinationDetail, 'Y')">采用</el-button>
+          </span>
+        </el-tooltip>
+        <el-tooltip :disabled="!combinationDetail.planLinked" content="已被方案计划引用的回报组合不能调整为不采用" placement="top">
+          <span class="return-detail-review-action">
+            <el-button type="danger" plain icon="el-icon-close"
+              :disabled="Boolean(combinationDetail.planLinked) || combinationDetail.adoptedFlag !== 'Y'"
+              :loading="reviewingId === combinationDetail.combinationId" v-hasPermi="['dortmund:return:review']"
+              @click="handleReview(combinationDetail, 'N')">不采用</el-button>
+          </span>
+        </el-tooltip>
         <el-button class="dortmund-theme-cancel" icon="el-icon-close" @click="combinationVisible = false">关闭</el-button>
       </template>
     </dortmund-detail-drawer>
@@ -1121,7 +1155,9 @@ export default {
       return Boolean(row) && ["2", "3"].includes(String(row.generationStatus));
     },
     openAnalysisPage() {
-      this.$router.push({ path: "/dortmund/return-analysis/index" });
+      // 每次点击生成独立标签页实例，保留正在运行的批次页面和表单状态。
+      const instance = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+      this.$router.push({ path: "/dortmund/return-analysis/index", query: { instance } });
     },
     getBatchList() {
       this.batchLoading = true;
@@ -2444,6 +2480,13 @@ export default {
 
 .return-detail-alert-block {
   margin-top: 10px;
+}
+
+/* 详情底部审核动作保持与关闭按钮同一行，禁用时仍能通过外层 span 展示说明。 */
+.return-detail-review-action {
+  display: inline-flex;
+  margin-right: 10px;
+  vertical-align: middle;
 }
 
 .return-detail-card {

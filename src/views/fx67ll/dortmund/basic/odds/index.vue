@@ -94,7 +94,7 @@
             <el-table-column label="记录创建者" align="center" prop="createBy" min-width="100" show-overflow-tooltip>
               <template slot-scope="scope">{{ formatAuditActor(scope.row.createBy) }}</template>
             </el-table-column>
-            <el-table-column label="记录创建时间" align="center" prop="createTime" width="150"
+            <el-table-column label="记录创建时间" align="center" prop="createTime" width="150" sortable
               class-name="dortmund-nowrap-cell">
               <template slot-scope="scope">
                 <span>{{ parseTime(scope.row.createTime, "{y}-{m}-{d} {h}:{i}:{s}") || "-" }}</span>
@@ -103,7 +103,7 @@
             <el-table-column label="记录更新者" align="center" prop="updateBy" min-width="100" show-overflow-tooltip>
               <template slot-scope="scope">{{ formatAuditActor(scope.row.updateBy) }}</template>
             </el-table-column>
-            <el-table-column label="记录更新时间" align="center" prop="updateTime" width="150"
+            <el-table-column label="记录更新时间" align="center" prop="updateTime" width="150" sortable
               class-name="dortmund-nowrap-cell">
               <template slot-scope="scope">
                 <span>{{ parseTime(scope.row.updateTime, "{y}-{m}-{d} {h}:{i}:{s}") || "-" }}</span>
@@ -223,7 +223,8 @@ import DortmundRecordTrail from "@/views/fx67ll/dortmund/other/component/Dortmun
 import DortmundMatchDetailDrawer from "@/views/fx67ll/dortmund/other/component/DortmundMatchDetailDrawer/index";
 import DortmundExportMenu from "@/views/fx67ll/dortmund/other/component/DortmundExportMenu/index";
 import { getMatch } from "@/api/fx67ll/dortmund/match";
-import { formatOddsWeight, ODDS_MATRIX_ROWS } from "@/views/fx67ll/dortmund/other/utils/odds";
+import { buildNewOddsDraft, formatOddsWeight, ODDS_MATRIX_ROWS }
+  from "@/views/fx67ll/dortmund/other/utils/odds";
 import { generateBusinessCode } from "@/views/fx67ll/dortmund/other/utils/codeGenerator";
 import { DORTMUND_PAGINATION } from "@/views/fx67ll/dortmund/other/config/moduleConfig";
 
@@ -589,24 +590,8 @@ export default {
     },
     buildEmptyForm() {
       return {
-        oddsId: null,
-        oddsCode: null,
+        ...buildNewOddsDraft(),
         matchId: null,
-        sourceTime: null,
-        handicapValue: null,
-        homeWinOdds: null,
-        drawOdds: null,
-        awayWinOdds: null,
-        handicapHomeWinOdds: null,
-        handicapDrawOdds: null,
-        handicapAwayWinOdds: null,
-        homeWinWeight: null,
-        drawWeight: null,
-        awayWinWeight: null,
-        handicapHomeWinWeight: null,
-        handicapDrawWeight: null,
-        handicapAwayWinWeight: null,
-        oddsRemark: null,
         newMatch: {
           seasonId: null,
           homeTeamId: null,

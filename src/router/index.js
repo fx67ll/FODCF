@@ -197,7 +197,12 @@ export const dynamicRoutes = [
             "@/views/fx67ll/dortmund/return/components/ReturnAnalysisScene/index"
           ),
         name: "DortmundReturnAnalysis",
-        meta: { title: "回报组合分析", activeMenu: "/ai/solution/return" },
+        meta: {
+          title: "回报组合分析",
+          activeMenu: "/ai/solution/return",
+          // 每次发起分析保留独立页面实例；标签页按 fullPath 区分，不覆盖未完成批次。
+          allowDuplicateTab: true,
+        },
       },
     ],
   },

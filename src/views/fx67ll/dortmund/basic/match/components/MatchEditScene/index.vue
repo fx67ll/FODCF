@@ -146,7 +146,7 @@
                 <dortmund-form-label label="比赛结果" tip="选填；按比赛胜平负登记，取值为0/1/2，含义以字典为准" />
               </template>
               <el-select v-model="editForm.matchResult" style="width: 100%" placeholder="请选择比赛结果（可空）" clearable
-                popper-class="dortmund-theme-popper">
+                popper-class="dortmund-theme-popper" @change="handleMatchResultChange">
                 <el-option v-for="dict in dict.type.fx67ll_match_result" :key="dict.value" :label="dict.label"
                   :value="dict.value"></el-option>
               </el-select>
@@ -155,13 +155,14 @@
           <el-col :xs="24" :md="12">
             <el-form-item prop="oddsResult">
               <template slot="label">
-                <dortmund-form-label label="倍率赛果" tip="选填；可多选实际命中的倍率类型，多个值按英文逗号落库；回报组合核验以此字段为准" />
+                <dortmund-form-label label="倍率赛果" tip="选填；完整展示最多两项实际命中的倍率类型，常规赛果自动同步基础项，让分项由用户手动选择" />
               </template>
-              <el-select v-model="editForm.oddsResult" multiple collapse-tags clearable style="width: 100%"
-                placeholder="请选择倍率赛果（可多选）" popper-class="dortmund-theme-popper">
+              <el-select v-model="editForm.oddsResult" multiple clearable :multiple-limit="2" style="width: 100%"
+                placeholder="请选择倍率赛果（最多两项）" popper-class="dortmund-theme-popper" @change="handleOddsResultChange">
                 <el-option v-for="dict in dict.type.fx67ll_dortmund_odds_type" :key="dict.value" :label="dict.label"
-                  :value="dict.value"></el-option>
+                  :value="dict.value" :disabled="isOddsOptionDisabled(dict.value)"></el-option>
               </el-select>
+              <p class="match-edit-odds-hint">{{ oddsResultHint }}</p>
             </el-form-item>
           </el-col>
           <el-col :span="24">
@@ -272,7 +273,15 @@ import DortmundOddsForm from "@/views/fx67ll/dortmund/other/component/DortmundOd
 import DortmundFormLabel from "@/views/fx67ll/dortmund/other/component/DortmundFormLabel/index";
 import DortmundCodeInput from "@/views/fx67ll/dortmund/other/component/DortmundCodeInput/index";
 import DortmundActionButton from "@/views/fx67ll/dortmund/other/component/DortmundActionButton/index";
-import { buildEmptyOdds, buildOddsRules, trimOddsFields } from "@/views/fx67ll/dortmund/other/utils/odds";
+import { getActiveOdds } from "@/api/fx67ll/dortmund/odds";
+import {
+  HANDICAP_ODDS,
+  getAvailableHandicapOdds,
+  normalizeMatchResultDraft,
+  toggleOddsResultDraft,
+} from "@/views/fx67ll/dortmund/other/utils/matchResult";
+import { buildEmptyOdds, buildNewOddsDraft, buildOddsRules, trimOddsFields }
+  from "@/views/fx67ll/dortmund/other/utils/odds";
 import { generateBusinessCode } from "@/views/fx67ll/dortmund/other/utils/codeGenerator";
 import { joinDortmundOddsResult, splitDortmundOddsResult } from "@/views/fx67ll/dortmund/other/config/moduleConfig";
 import {
@@ -327,6 +336,28 @@ export default {
       return this.editMode === "add"
         ? options.filter((item) => String(item.value) === "0")
         : options;
+    },
+    // 新增比赛时优先采用当场填写的让分值；修改比赛时使用已加载的有效倍率版本。
+    effectiveHandicapValue() {
+      if (this.editMode === "add" && this.newOddsVisible && this.editForm.newOdds) {
+        const raw = this.editForm.newOdds.handicapValue;
+        if (raw !== null && raw !== undefined && raw !== "") {
+          const numeric = Number(raw);
+          if (Number.isFinite(numeric)) return numeric;
+        }
+      }
+      return this.activeHandicapValue;
+    },
+    availableHandicapOdds() {
+      return getAvailableHandicapOdds(this.editForm.matchResult, this.effectiveHandicapValue);
+    },
+    oddsResultHint() {
+      const available = this.availableHandicapOdds.join("、") || "暂无可选项";
+      if (this.effectiveHandicapValue === null) {
+        return `让分赛果需手动选择；暂无有效让分值，当前可手动勾选 ${available}。`;
+      }
+      const scope = this.editForm.matchResult ? "当前比赛结果下可选" : "当前可手动选择";
+      return `让分赛果需手动选择；按让分值 ${this.formatHandicap(this.effectiveHandicapValue)}，${scope} ${available}。`;
     },
   },
   data() {
@@ -385,6 +416,10 @@ export default {
       newAwayTeamVisible: false,
       // 当场新增首条有效倍率面板开关
       newOddsVisible: false,
+      // 修改比赛时加载的当前有效让分值；为空表示暂无有效倍率版本。
+      activeHandicapValue: null,
+      // 记录上一次倍率赛果选择，用于识别用户本次新增或取消的选项。
+      lastOddsResult: [],
       selectedHomeTeam: this.buildSelectedTeam(this.initialForm, "home"),
       selectedAwayTeam: this.buildSelectedTeam(this.initialForm, "away"),
       teamSelectorVisible: false,
@@ -395,6 +430,18 @@ export default {
       draftInfoIndex: -1,
       draftInfoForm: this.buildEmptyInfoPoint(),
     };
+  },
+  created() {
+    this.lastOddsResult = [...this.editForm.oddsResult];
+    this.loadActiveHandicap();
+  },
+  watch: {
+    // 当场新增倍率时，让分值变化会实时收敛让分赛果的可选项。
+    "editForm.newOdds.handicapValue"() {
+      if (this.editMode === "add" && this.newOddsVisible) {
+        this.normalizeOddsSelection();
+      }
+    },
   },
   methods: {
     // 从父页面传入的初始表单复制出本场景可编辑副本（避免直接改动父页面数据）
@@ -414,6 +461,86 @@ export default {
         matchRemark: initial.matchRemark || null,
         newOdds: buildEmptyOdds(),
       };
+    },
+    // 修改比赛时读取当前有效倍率版本的让分值；无有效版本时保持手动选择能力。
+    loadActiveHandicap() {
+      const matchId = Number(this.editForm.matchId);
+      if (this.editMode !== "update" || !Number.isInteger(matchId) || matchId <= 0) return;
+      getActiveOdds(matchId).then((response) => {
+        const odds = response && response.data;
+        const handicap = odds ? Number(odds.handicapValue) : NaN;
+        this.activeHandicapValue = Number.isFinite(handicap) ? handicap : null;
+        this.normalizeOddsSelection();
+      }).catch(() => {
+        // 尚未创建有效倍率属于正常业务状态，不阻塞比赛资料编辑。
+        this.activeHandicapValue = null;
+      });
+    },
+    formatHandicap(value) {
+      if (value === null || value === undefined || value === "") return "未设置";
+      const numeric = Number(value);
+      if (!Number.isFinite(numeric)) return String(value);
+      return `${numeric > 0 ? "+" : ""}${numeric}`;
+    },
+    isOddsOptionDisabled(token) {
+      const value = String(token || "");
+      return HANDICAP_ODDS.includes(value) && !this.availableHandicapOdds.includes(value);
+    },
+    // 统一收敛为“基础项最多一个 + 让分项最多一个”，避免两个同族结果同时落库。
+    normalizeOddsSelection() {
+      const normalized = normalizeMatchResultDraft(
+        this.editForm.matchResult,
+        this.editForm.oddsResult,
+        this.effectiveHandicapValue,
+      );
+      this.editForm.matchResult = normalized.matchResult;
+      this.editForm.oddsResult = normalized.oddsResultList;
+      this.lastOddsResult = [...normalized.oddsResultList];
+    },
+    // 选择常规赛果时自动带出对应基础项，并保留当前让分值下仍然兼容的手动让分项。
+    handleMatchResultChange(value) {
+      const result = value === null || value === undefined ? "" : String(value);
+      const remaining = (this.editForm.oddsResult || [])
+        .filter((token) => !result || !["HW", "DR", "AW"].includes(String(token)));
+      const normalized = normalizeMatchResultDraft(result, remaining, this.effectiveHandicapValue);
+      this.editForm.matchResult = normalized.matchResult;
+      this.editForm.oddsResult = normalized.oddsResultList;
+      this.lastOddsResult = [...normalized.oddsResultList];
+      this.$nextTick(() => {
+        this.$refs.editForm && this.$refs.editForm.clearValidate("oddsResult");
+      });
+    },
+    // 倍率赛果由用户手动增删：通过前后差异识别本次操作，再复用统一冲突收敛规则。
+    handleOddsResultChange(values) {
+      const current = (Array.isArray(values) ? values : []).map((token) => String(token || ""));
+      const previous = Array.isArray(this.lastOddsResult) ? this.lastOddsResult : [];
+      const added = current.find((token) => !previous.includes(token));
+      const removed = previous.find((token) => !current.includes(token));
+      let normalized;
+      if (added) {
+        normalized = toggleOddsResultDraft(
+          this.editForm.matchResult,
+          previous,
+          added,
+          this.effectiveHandicapValue,
+        );
+      } else if (removed) {
+        normalized = toggleOddsResultDraft(
+          this.editForm.matchResult,
+          previous,
+          removed,
+          this.effectiveHandicapValue,
+        );
+      } else {
+        normalized = normalizeMatchResultDraft(
+          this.editForm.matchResult,
+          current,
+          this.effectiveHandicapValue,
+        );
+      }
+      this.editForm.matchResult = normalized.matchResult;
+      this.editForm.oddsResult = normalized.oddsResultList;
+      this.lastOddsResult = [...normalized.oddsResultList];
     },
     buildEmptyInfoPoint() {
       return {
@@ -449,13 +576,9 @@ export default {
     // 展开/收起同步倍率表单；收起时清空草稿，保证关闭后请求不带 newOdds
     toggleNewOdds() {
       this.newOddsVisible = !this.newOddsVisible;
-      // 展开时立即带入当前来源时间和对应业务编码，减少重复录入并保持编码语义一致。
+      // 展开时复用统一新增草稿：当前来源时间、自动编码和 0 让分值，减少重复录入。
       if (this.newOddsVisible) {
-        const sourceTime = this.parseTime(new Date(), "{y}-{m}-{d} {h}:{i}:{s}");
-        const newOdds = buildEmptyOdds();
-        newOdds.sourceTime = sourceTime;
-        newOdds.oddsCode = generateBusinessCode("odds", sourceTime);
-        this.editForm.newOdds = newOdds;
+        this.editForm.newOdds = buildNewOddsDraft();
       }
       if (!this.newOddsVisible) {
         this.editForm.newOdds = buildEmptyOdds();
@@ -795,6 +918,15 @@ export default {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+/* 让分赛果提示：与快捷录入抽屉保持同一口径，说明自动同步与手动选择边界。 */
+.match-edit-odds-hint {
+  width: 100%;
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #7c8b84;
 }
 
 .match-odds-panel {

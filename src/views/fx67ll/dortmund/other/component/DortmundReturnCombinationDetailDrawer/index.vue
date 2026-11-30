@@ -8,11 +8,27 @@
 
     <dortmund-detail-card v-if="hasImageQueryPermission" title="组合图片" icon="el-icon-picture-outline" tone="amber">
       <return-image-upload :combination-id="detail.combinationId || null" :images="detail.images || []"
-        :adopted-flag="detail.adoptedFlag || ''" :plan-linked="Boolean(detail.planLinked)"
+        :adopted-flag="detail.adoptedFlag || ''"
         :can-upload="hasImageUploadPermission" @changed="refreshDetail(false)" />
     </dortmund-detail-card>
 
     <template slot="footer">
+      <el-tooltip :disabled="!detail.planLinked" content="已被方案计划引用的回报组合不能调整采用状态"
+        placement="top">
+        <span class="return-detail-review-action">
+          <el-button type="success" plain icon="el-icon-check"
+            :disabled="Boolean(detail.planLinked) || detail.adoptedFlag === 'Y' || reviewing"
+            :loading="reviewing" v-hasPermi="['dortmund:return:review']" @click="submitReview('Y')">采用</el-button>
+        </span>
+      </el-tooltip>
+      <el-tooltip :disabled="!detail.planLinked" content="已被方案计划引用的回报组合不能调整为不采用"
+        placement="top">
+        <span class="return-detail-review-action">
+          <el-button type="danger" plain icon="el-icon-close"
+            :disabled="Boolean(detail.planLinked) || detail.adoptedFlag !== 'Y' || reviewing"
+            :loading="reviewing" v-hasPermi="['dortmund:return:review']" @click="submitReview('N')">不采用</el-button>
+        </span>
+      </el-tooltip>
       <el-button class="dortmund-theme-cancel" icon="el-icon-close" @click="drawerVisible = false">关闭</el-button>
     </template>
   </dortmund-detail-drawer>
@@ -20,7 +36,12 @@
 
 <script>
 import { checkPermi } from "@/utils/common/permission";
-import { getCombination, getGeneration } from "@/api/fx67ll/dortmund/returnCombination";
+import {
+  adoptCombination,
+  getCombination,
+  getGeneration,
+  rejectCombination,
+} from "@/api/fx67ll/dortmund/returnCombination";
 import DortmundDetailDrawer from "@/views/fx67ll/dortmund/other/component/DortmundDetailDrawer/index";
 import DortmundDetailCard from "@/views/fx67ll/dortmund/other/component/DortmundDetailCard/index";
 import ReturnManualResult from "@/views/fx67ll/dortmund/return/components/ReturnManualResult/index";
@@ -43,6 +64,7 @@ export default {
   data() {
     return {
       loading: false,
+      reviewing: false,
       detail: {},
       batch: {},
     };
@@ -134,6 +156,37 @@ export default {
         }
       });
     },
+    // 详情内审核复用列表的采用/不采用接口，成功后刷新当前快照并通知上层刷新列表。
+    submitReview(adoptedFlag) {
+      const combinationId = this.normalizeCombinationId(this.detail.combinationId);
+      if (!combinationId || this.reviewing) return;
+      if (this.detail.planLinked) {
+        this.$modal.msgWarning("该回报组合已被方案计划引用，不能调整采用状态");
+        return;
+      }
+      const action = adoptedFlag === "Y" ? "采用" : "不采用";
+      this.$modal.confirm(`确认${action}组合「${this.detail.combinationTitle || this.detail.combinationCode}」？`)
+        .then(() => {
+          this.reviewing = true;
+          return adoptedFlag === "Y" ? adoptCombination(combinationId) : rejectCombination(combinationId);
+        }).then(() => {
+          this.$modal.msgSuccess(`${action}成功`);
+          this.$emit("reviewed", { combinationId, adoptedFlag });
+          return this.refreshDetail(false);
+        }).catch(() => {
+          // 请求拦截器统一展示后端业务错误，例如图片未移除时禁止取消采用。
+        }).finally(() => {
+          this.reviewing = false;
+        });
+    },
   },
 };
 </script>
+
+<style lang="scss" scoped>
+.return-detail-review-action {
+  display: inline-flex;
+  margin-right: 10px;
+  vertical-align: middle;
+}
+</style>

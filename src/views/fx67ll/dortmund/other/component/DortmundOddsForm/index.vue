@@ -11,8 +11,8 @@
           <template slot="label">
             <dortmund-form-label label="倍率编码" tip="必填；1-23个字符，同一用户内唯一；可按来源时间自动生成 ODDS-YYYYMMDD-XXXXXX" />
           </template>
-          <dortmund-code-input v-model="form.oddsCode" code-kind="odds" :date-value="form.sourceTime" :maxlength="limits.oddsCode"
-            :disabled="disabled" placeholder="请输入或自动生成倍率编码" />
+          <dortmund-code-input v-model="form.oddsCode" code-kind="odds" :date-value="form.sourceTime"
+            :maxlength="limits.oddsCode" :disabled="disabled" placeholder="请输入或自动生成倍率编码" />
         </el-form-item>
         <el-form-item :prop="fieldProp('sourceTime')" class="dortmund-odds-form-field">
           <template slot="label">
@@ -25,7 +25,14 @@
           <template slot="label">
             <dortmund-form-label label="让分值" tip="必填；范围-999999.99至999999.99，最多2位小数" />
           </template>
-          <el-input v-model="form.handicapValue" :disabled="disabled" placeholder="如 -1" />
+          <div class="dortmund-handicap-stepper">
+            <el-button native-type="button" icon="el-icon-minus" :disabled="disabled" aria-label="让分值减一"
+              @click="adjustHandicap(-1)" />
+            <el-input v-model="form.handicapValue" class="dortmund-handicap-input" :disabled="disabled"
+              placeholder="如 -1" />
+            <el-button native-type="button" icon="el-icon-plus" :disabled="disabled" aria-label="让分值加一"
+              @click="adjustHandicap(1)" />
+          </div>
         </el-form-item>
       </div>
     </div>
@@ -118,6 +125,13 @@ export default {
   methods: {
     fieldProp(field) {
       return `${this.prefix}${field}`;
+    },
+    // 让分值以 0 为默认值，快捷加减始终保留两位小数并避免空值被 Number 转成 NaN。
+    adjustHandicap(step) {
+      if (this.disabled) return;
+      const current = Number(this.form.handicapValue);
+      const next = Number.isFinite(current) ? current + step : step;
+      this.form.handicapValue = Number(next.toFixed(2));
     },
   },
 };
@@ -213,6 +227,41 @@ export default {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
   gap: 10px;
+}
+
+.dortmund-handicap-stepper {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+
+  .el-button {
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    color: #238c52;
+    background: #f4fcf7;
+    border-color: #cfe9da;
+    border-radius: 9px;
+    transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease;
+
+    &:hover,
+    &:focus {
+      color: #fff;
+      background: #2ecc71;
+      border-color: #27ad60;
+      transform: translateY(-1px);
+    }
+  }
+}
+
+.dortmund-handicap-input {
+  flex: 1;
+  min-width: 0;
+
+  ::v-deep input {
+    text-align: center;
+  }
 }
 
 /* 顶部字段标签：覆盖宿主表单的统一 label-width，窄屏下不会横向挤压输入框 */

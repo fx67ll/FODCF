@@ -11,6 +11,7 @@ import {
   trimText,
 } from "./validation";
 import { DORTMUND_NUMERIC } from "../config/moduleConfig";
+import { generateBusinessCode } from "./codeGenerator";
 
 // 权重统一使用0-1区间；接口最多四位小数，落库由后端放大10000倍保存为整数
 export const ODDS_WEIGHT_MIN = DORTMUND_NUMERIC.oddsWeightMin;
@@ -85,12 +86,17 @@ export const ODDS_FORM_FIELDS = Object.freeze([
   "oddsCode",
   "sourceTime",
   "handicapValue",
-  ...ODDS_MATRIX_ROWS.reduce((fields, row) => fields.concat([row.oddsField, row.weightField]), []),
+  ...ODDS_MATRIX_ROWS.reduce(
+    (fields, row) => fields.concat([row.oddsField, row.weightField]),
+    []
+  ),
   "oddsRemark",
 ]);
 
-const LOCAL_DATE_TIME_PATTERN = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?(?:\.(\d{1,3}))?$/;
-const ZONED_DATE_TIME_PATTERN = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?::(\d{2}))?(?:\.(\d{1,3}))?(Z|[+-]\d{2}:?\d{2})$/i;
+const LOCAL_DATE_TIME_PATTERN =
+  /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?(?:\.(\d{1,3}))?$/;
+const ZONED_DATE_TIME_PATTERN =
+  /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?::(\d{2}))?(?:\.(\d{1,3}))?(Z|[+-]\d{2}:?\d{2})$/i;
 
 function padNumber(value, length = 2) {
   return String(value).padStart(length, "0");
@@ -101,10 +107,18 @@ function formatLocalDateTime(date) {
   const offsetMinutes = -date.getTimezoneOffset();
   const offsetSign = offsetMinutes >= 0 ? "+" : "-";
   const absoluteOffset = Math.abs(offsetMinutes);
-  return `${date.getFullYear()}-${padNumber(date.getMonth() + 1)}-${padNumber(date.getDate())}`
-    + `T${padNumber(date.getHours())}:${padNumber(date.getMinutes())}:${padNumber(date.getSeconds())}`
-    + `.${padNumber(date.getMilliseconds(), 3)}`
-    + `${offsetSign}${padNumber(Math.floor(absoluteOffset / 60))}:${padNumber(absoluteOffset % 60)}`;
+  return (
+    `${date.getFullYear()}-${padNumber(date.getMonth() + 1)}-${padNumber(
+      date.getDate()
+    )}` +
+    `T${padNumber(date.getHours())}:${padNumber(date.getMinutes())}:${padNumber(
+      date.getSeconds()
+    )}` +
+    `.${padNumber(date.getMilliseconds(), 3)}` +
+    `${offsetSign}${padNumber(Math.floor(absoluteOffset / 60))}:${padNumber(
+      absoluteOffset % 60
+    )}`
+  );
 }
 
 function normalizeZonedDateTime(text) {
@@ -113,10 +127,15 @@ function normalizeZonedDateTime(text) {
     return null;
   }
   const [, datePart, hourMinute, second, millisecond, zone] = match;
-  const normalizedZone = zone.toUpperCase() === "Z"
-    ? "Z"
-    : zone.includes(":") ? zone : `${zone.slice(0, 3)}:${zone.slice(3)}`;
-  return `${datePart}T${hourMinute}:${second || "00"}.${(millisecond || "").padEnd(3, "0")}${normalizedZone}`;
+  const normalizedZone =
+    zone.toUpperCase() === "Z"
+      ? "Z"
+      : zone.includes(":")
+      ? zone
+      : `${zone.slice(0, 3)}:${zone.slice(3)}`;
+  return `${datePart}T${hourMinute}:${second || "00"}.${(
+    millisecond || ""
+  ).padEnd(3, "0")}${normalizedZone}`;
 }
 
 // 将日期选择器的本地时间转换为后端 Jackson 可解析的 yyyy-MM-dd'T'HH:mm:ss.SSSX 格式
@@ -129,7 +148,9 @@ export function toJacksonDateTime(value) {
   }
   if (typeof value === "number") {
     const numericDate = new Date(value);
-    return Number.isNaN(numericDate.getTime()) ? null : formatLocalDateTime(numericDate);
+    return Number.isNaN(numericDate.getTime())
+      ? null
+      : formatLocalDateTime(numericDate);
   }
   const text = String(value).trim();
   if (!text) {
@@ -146,13 +167,19 @@ export function toJacksonDateTime(value) {
   const [, year, month, day, hour, minute, second, millisecond] = match;
   const localDate = new Date(0);
   localDate.setFullYear(Number(year), Number(month) - 1, Number(day));
-  localDate.setHours(Number(hour), Number(minute), Number(second || 0), Number((millisecond || "").padEnd(3, "0")));
-  const isValid = localDate.getFullYear() === Number(year)
-    && localDate.getMonth() === Number(month) - 1
-    && localDate.getDate() === Number(day)
-    && localDate.getHours() === Number(hour)
-    && localDate.getMinutes() === Number(minute)
-    && localDate.getSeconds() === Number(second || 0);
+  localDate.setHours(
+    Number(hour),
+    Number(minute),
+    Number(second || 0),
+    Number((millisecond || "").padEnd(3, "0"))
+  );
+  const isValid =
+    localDate.getFullYear() === Number(year) &&
+    localDate.getMonth() === Number(month) - 1 &&
+    localDate.getDate() === Number(day) &&
+    localDate.getHours() === Number(hour) &&
+    localDate.getMinutes() === Number(minute) &&
+    localDate.getSeconds() === Number(second || 0);
   return isValid ? formatLocalDateTime(localDate) : text;
 }
 
@@ -164,11 +191,31 @@ export function buildEmptyOdds() {
   }, {});
 }
 
+/**
+ * 新增倍率记录的统一草稿。
+ * 所有入口均以当前时间作为来源时间，自动生成业务编码，并把让分值初始化为 0；
+ * 用户仍可手工改写编码和让分值，保存时继续沿用原有唯一性与数值校验。
+ */
+export function buildNewOddsDraft() {
+  const now = new Date();
+  const pad = (value) => String(value).padStart(2, "0");
+  const sourceTime =
+    `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ` +
+    `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  const form = buildEmptyOdds();
+  form.sourceTime = sourceTime;
+  form.oddsCode = generateBusinessCode("odds", sourceTime);
+  form.handicapValue = 0;
+  return form;
+}
+
 // 生成 el-form 规则；prefix 用于比赛编排中的 newOdds 嵌套对象
 export function buildOddsRules(prefix = "") {
   const path = (field) => `${prefix}${field}`;
   const rules = {
-    [path("oddsCode")]: [requiredTextRule("倍率编码", DORTMUND_LIMITS.oddsCode)],
+    [path("oddsCode")]: [
+      requiredTextRule("倍率编码", DORTMUND_LIMITS.oddsCode),
+    ],
     [path("sourceTime")]: [
       { required: true, message: "来源时间不能为空", trigger: "change" },
     ],
@@ -209,7 +256,10 @@ export function buildOddsRules(prefix = "") {
 // 只保留倍率字段并去除首尾空白，避免复制版本时把主键、归属和审计字段带入请求
 export function trimOddsFields(source = {}) {
   return ODDS_FORM_FIELDS.reduce((target, field) => {
-    target[field] = field === "sourceTime" ? toJacksonDateTime(source[field]) : trimText(source[field]);
+    target[field] =
+      field === "sourceTime"
+        ? toJacksonDateTime(source[field])
+        : trimText(source[field]);
     return target;
   }, {});
 }

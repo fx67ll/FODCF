@@ -1,7 +1,7 @@
 <template>
   <!-- 方案计划只读详情抽屉（数据由父页面拉取，摘要操作仍在抽屉底部完成） -->
   <dortmund-detail-drawer :visible.sync="drawerVisible" title="方案计划详情" :subtitle="'查看方案正文、关联比赛与摘要操作'"
-    icon="el-icon-notebook-2" tone="green" size="780px" :loading="reviewLoading" feature="plan"
+    icon="el-icon-notebook-2" tone="green" size="900px" :loading="reviewLoading" feature="plan"
     :shifted="combinationDetailVisible || matchDetailVisible">
     <dortmund-detail-card title="方案内容" icon="el-icon-document" tone="green">
       <div class="plan-detail-metric-groups">
@@ -58,17 +58,20 @@
         class="plan-linked-table">
         <el-table-column label="回报组合标题" prop="combinationTitle" min-width="170" show-overflow-tooltip />
         <el-table-column label="组合倍率" prop="combinedOdds" width="94" align="center" />
-        <el-table-column label="预计回报" width="110" align="center">
+        <el-table-column label="预计回报" prop="estimatedReturn" width="110" align="center">
           <template slot-scope="scope">{{ formatMoneyDisplay(scope.row.estimatedReturn) }}</template>
         </el-table-column>
         <el-table-column label="场次" prop="matchCount" width="78" align="center" />
-        <el-table-column label="核验状态" width="104" align="center">
+        <el-table-column label="核验状态" prop="verificationStatus" width="104" align="center">
           <template slot-scope="scope">
             <dortmund-verification-status-tag :status="scope.row.verificationStatus" />
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" class-name="dortmund-action-column" width="76" fixed="right">
+        <el-table-column label="操作" align="center" class-name="dortmund-action-column" width="136" fixed="right">
           <template slot-scope="scope">
+            <dortmund-action-button label="核验" icon="el-icon-circle-check" action="review"
+              :loading="verifyingId === scope.row.combinationId" @click="quickVerify(scope.row)"
+              v-hasPermi="['dortmund:return:review']" />
             <dortmund-action-button label="详情" icon="el-icon-document" action="detail"
               @click="openCombinationDetail(scope.row)" />
           </template>
@@ -94,7 +97,7 @@ import DortmundReturnCombinationDetailDrawer from "@/views/fx67ll/dortmund/other
 import DortmundVerificationStatusTag
   from "@/views/fx67ll/dortmund/other/component/DortmundVerificationStatusTag/index";
 import DortmundActionButton from "@/views/fx67ll/dortmund/other/component/DortmundActionButton/index";
-import { getCombination } from "@/api/fx67ll/dortmund/returnCombination";
+import { getCombination, verifyCombination } from "@/api/fx67ll/dortmund/returnCombination";
 import { formatMoneyDisplay } from "@/utils/fx67ll/utils";
 import { formatAuditActor } from "@/views/fx67ll/dortmund/other/utils/audit";
 
@@ -118,6 +121,7 @@ export default {
       selectedCombinationId: null,
       selectedCombination: null,
       matchDetailVisible: false,
+      verifyingId: null,
     };
   },
   computed: {
@@ -247,6 +251,32 @@ export default {
       this.selectedCombination = { ...row };
       this.selectedCombinationId = row.combinationId;
       this.combinationDetailVisible = true;
+    },
+    // 方案详情内快捷核验：确认后按当前赛果重新核验，并把最新状态合并回当前行。
+    quickVerify(row) {
+      if (!row || row.combinationId === null || row.combinationId === undefined || this.verifyingId) {
+        return;
+      }
+      const label = row.combinationTitle || row.combinationCode || row.combinationId;
+      const confirmMessage = row.verificationStatus === "Y" || row.verificationStatus === "N"
+        ? `该记录已经核验过，是否重新核验「${label}」？`
+        : `确认按当前倍率赛果核验回报组合「${label}」？`;
+      this.$modal.confirm(confirmMessage).then(() => {
+        this.verifyingId = row.combinationId;
+        return verifyCombination(row.combinationId);
+      }).then(() => getCombination(row.combinationId)).then((response) => {
+        const latest = (response && response.data) || {};
+        const target = this.combinationRows.find((item) => item.combinationId === row.combinationId);
+        if (target) {
+          Object.assign(target, latest);
+        }
+        this.$modal.msgSuccess("赛果核验完成");
+        this.$emit("combination-updated", latest);
+      }).catch(() => {
+        // 取消确认或接口异常均保持当前列表，由统一拦截器提示业务错误。
+      }).finally(() => {
+        this.verifyingId = null;
+      });
     },
   },
 };

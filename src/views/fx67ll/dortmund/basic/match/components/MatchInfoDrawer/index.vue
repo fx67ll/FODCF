@@ -112,15 +112,15 @@
           </el-table-column>
           <el-table-column label="信息点标题" prop="pointTitle" min-width="170" show-overflow-tooltip />
           <el-table-column label="信息来源" prop="sourceName" width="130" show-overflow-tooltip />
-          <el-table-column label="采集时间" align="center" width="150" class-name="dortmund-nowrap-cell">
+          <el-table-column label="采集时间" align="center" prop="collectTime" width="150" class-name="dortmund-nowrap-cell">
             <template slot-scope="scope">{{ formatDateTime(scope.row.collectTime) }}</template>
           </el-table-column>
-          <el-table-column label="状态" align="center" width="100">
+          <el-table-column label="状态" align="center" prop="pointStatus" width="100">
             <template slot-scope="scope">
               <dict-tag :options="dict.type.sys_normal_disable || []" :value="scope.row.pointStatus" />
             </template>
           </el-table-column>
-          <el-table-column label="可公开" align="center" width="100">
+          <el-table-column label="可公开" align="center" prop="allowPublic" width="100">
             <template slot-scope="scope">
               <dict-tag :options="dict.type.fx67ll_dortmund_allow_public || []" :value="scope.row.allowPublic" />
             </template>

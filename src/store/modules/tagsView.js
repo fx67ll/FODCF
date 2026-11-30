@@ -4,20 +4,33 @@ const state = {
   iframeViews: [],
 };
 
+// 仅显式声明 allowDuplicateTab 的路由按完整地址区分标签；其他页面继续沿用 path 去重。
+function isDuplicateTabView(view) {
+  return Boolean(view && view.meta && view.meta.allowDuplicateTab);
+}
+
+function isSameVisitedView(left, right) {
+  if (!left || !right) return false;
+  if (isDuplicateTabView(left) || isDuplicateTabView(right)) {
+    return left.fullPath === right.fullPath;
+  }
+  return left.path === right.path;
+}
+
 const mutations = {
   ADD_IFRAME_VIEW: (state, view) => {
-    if (state.iframeViews.some(v => v.path === view.path)) return;
+    if (state.iframeViews.some((v) => v.path === view.path)) return;
     state.iframeViews.push(
       Object.assign({}, view, {
-        title: view.meta.title || 'no-name',
+        title: view.meta.title || "no-name",
       })
     );
   },
   ADD_VISITED_VIEW: (state, view) => {
-    if (state.visitedViews.some(v => v.path === view.path)) return;
+    if (state.visitedViews.some((v) => isSameVisitedView(v, view))) return;
     state.visitedViews.push(
       Object.assign({}, view, {
-        title: view.meta.title || 'no-name',
+        title: view.meta.title || "no-name",
       })
     );
   },
@@ -29,15 +42,19 @@ const mutations = {
   },
   DEL_VISITED_VIEW: (state, view) => {
     for (const [i, v] of state.visitedViews.entries()) {
-      if (v.path === view.path) {
+      if (isSameVisitedView(v, view)) {
         state.visitedViews.splice(i, 1);
         break;
       }
     }
-    state.iframeViews = state.iframeViews.filter(item => item.path !== view.path);
+    state.iframeViews = state.iframeViews.filter(
+      (item) => item.path !== view.path
+    );
   },
   DEL_IFRAME_VIEW: (state, view) => {
-    state.iframeViews = state.iframeViews.filter(item => item.path !== view.path);
+    state.iframeViews = state.iframeViews.filter(
+      (item) => item.path !== view.path
+    );
   },
   DEL_CACHED_VIEW: (state, view) => {
     const index = state.cachedViews.indexOf(view.name);
@@ -45,10 +62,12 @@ const mutations = {
   },
 
   DEL_OTHERS_VISITED_VIEWS: (state, view) => {
-    state.visitedViews = state.visitedViews.filter(v => {
-      return v.meta.affix || v.path === view.path;
+    state.visitedViews = state.visitedViews.filter((v) => {
+      return v.meta.affix || isSameVisitedView(v, view);
     });
-    state.iframeViews = state.iframeViews.filter(item => item.path === view.path);
+    state.iframeViews = state.iframeViews.filter(
+      (item) => item.path === view.path
+    );
   },
   DEL_OTHERS_CACHED_VIEWS: (state, view) => {
     const index = state.cachedViews.indexOf(view.name);
@@ -58,25 +77,27 @@ const mutations = {
       state.cachedViews = [];
     }
   },
-  DEL_ALL_VISITED_VIEWS: state => {
+  DEL_ALL_VISITED_VIEWS: (state) => {
     // keep affix tags
-    const affixTags = state.visitedViews.filter(tag => tag.meta.affix);
+    const affixTags = state.visitedViews.filter((tag) => tag.meta.affix);
     state.visitedViews = affixTags;
     state.iframeViews = [];
   },
-  DEL_ALL_CACHED_VIEWS: state => {
+  DEL_ALL_CACHED_VIEWS: (state) => {
     state.cachedViews = [];
   },
   UPDATE_VISITED_VIEW: (state, view) => {
     for (let v of state.visitedViews) {
-      if (v.path === view.path) {
+      if (isSameVisitedView(v, view)) {
         v = Object.assign(v, view);
         break;
       }
     }
   },
   DEL_RIGHT_VIEWS: (state, view) => {
-    const index = state.visitedViews.findIndex(v => v.path === view.path);
+    const index = state.visitedViews.findIndex((v) =>
+      isSameVisitedView(v, view)
+    );
     if (index === -1) {
       return;
     }
@@ -89,14 +110,16 @@ const mutations = {
         state.cachedViews.splice(i, 1);
       }
       if (item.meta.link) {
-        const fi = state.iframeViews.findIndex(v => v.path === item.path);
+        const fi = state.iframeViews.findIndex((v) => v.path === item.path);
         state.iframeViews.splice(fi, 1);
       }
       return false;
     });
   },
   DEL_LEFT_VIEWS: (state, view) => {
-    const index = state.visitedViews.findIndex(v => v.path === view.path);
+    const index = state.visitedViews.findIndex((v) =>
+      isSameVisitedView(v, view)
+    );
     if (index === -1) {
       return;
     }
@@ -109,7 +132,7 @@ const mutations = {
         state.cachedViews.splice(i, 1);
       }
       if (item.meta.link) {
-        const fi = state.iframeViews.findIndex(v => v.path === item.path);
+        const fi = state.iframeViews.findIndex((v) => v.path === item.path);
         state.iframeViews.splice(fi, 1);
       }
       return false;
@@ -119,22 +142,22 @@ const mutations = {
 
 const actions = {
   addView({ dispatch }, view) {
-    dispatch('addVisitedView', view);
-    dispatch('addCachedView', view);
+    dispatch("addVisitedView", view);
+    dispatch("addCachedView", view);
   },
   addIframeView({ commit }, view) {
-    commit('ADD_IFRAME_VIEW', view);
+    commit("ADD_IFRAME_VIEW", view);
   },
   addVisitedView({ commit }, view) {
-    commit('ADD_VISITED_VIEW', view);
+    commit("ADD_VISITED_VIEW", view);
   },
   addCachedView({ commit }, view) {
-    commit('ADD_CACHED_VIEW', view);
+    commit("ADD_CACHED_VIEW", view);
   },
   delView({ dispatch, state }, view) {
-    return new Promise(resolve => {
-      dispatch('delVisitedView', view);
-      dispatch('delCachedView', view);
+    return new Promise((resolve) => {
+      dispatch("delVisitedView", view);
+      dispatch("delCachedView", view);
       resolve({
         visitedViews: [...state.visitedViews],
         cachedViews: [...state.cachedViews],
@@ -142,27 +165,27 @@ const actions = {
     });
   },
   delVisitedView({ commit, state }, view) {
-    return new Promise(resolve => {
-      commit('DEL_VISITED_VIEW', view);
+    return new Promise((resolve) => {
+      commit("DEL_VISITED_VIEW", view);
       resolve([...state.visitedViews]);
     });
   },
   delIframeView({ commit, state }, view) {
-    return new Promise(resolve => {
-      commit('DEL_IFRAME_VIEW', view);
+    return new Promise((resolve) => {
+      commit("DEL_IFRAME_VIEW", view);
       resolve([...state.iframeViews]);
     });
   },
   delCachedView({ commit, state }, view) {
-    return new Promise(resolve => {
-      commit('DEL_CACHED_VIEW', view);
+    return new Promise((resolve) => {
+      commit("DEL_CACHED_VIEW", view);
       resolve([...state.cachedViews]);
     });
   },
   delOthersViews({ dispatch, state }, view) {
-    return new Promise(resolve => {
-      dispatch('delOthersVisitedViews', view);
-      dispatch('delOthersCachedViews', view);
+    return new Promise((resolve) => {
+      dispatch("delOthersVisitedViews", view);
+      dispatch("delOthersCachedViews", view);
       resolve({
         visitedViews: [...state.visitedViews],
         cachedViews: [...state.cachedViews],
@@ -170,21 +193,21 @@ const actions = {
     });
   },
   delOthersVisitedViews({ commit, state }, view) {
-    return new Promise(resolve => {
-      commit('DEL_OTHERS_VISITED_VIEWS', view);
+    return new Promise((resolve) => {
+      commit("DEL_OTHERS_VISITED_VIEWS", view);
       resolve([...state.visitedViews]);
     });
   },
   delOthersCachedViews({ commit, state }, view) {
-    return new Promise(resolve => {
-      commit('DEL_OTHERS_CACHED_VIEWS', view);
+    return new Promise((resolve) => {
+      commit("DEL_OTHERS_CACHED_VIEWS", view);
       resolve([...state.cachedViews]);
     });
   },
   delAllViews({ dispatch, state }, view) {
-    return new Promise(resolve => {
-      dispatch('delAllVisitedViews', view);
-      dispatch('delAllCachedViews', view);
+    return new Promise((resolve) => {
+      dispatch("delAllVisitedViews", view);
+      dispatch("delAllCachedViews", view);
       resolve({
         visitedViews: [...state.visitedViews],
         cachedViews: [...state.cachedViews],
@@ -192,29 +215,29 @@ const actions = {
     });
   },
   delAllVisitedViews({ commit, state }) {
-    return new Promise(resolve => {
-      commit('DEL_ALL_VISITED_VIEWS');
+    return new Promise((resolve) => {
+      commit("DEL_ALL_VISITED_VIEWS");
       resolve([...state.visitedViews]);
     });
   },
   delAllCachedViews({ commit, state }) {
-    return new Promise(resolve => {
-      commit('DEL_ALL_CACHED_VIEWS');
+    return new Promise((resolve) => {
+      commit("DEL_ALL_CACHED_VIEWS");
       resolve([...state.cachedViews]);
     });
   },
   updateVisitedView({ commit }, view) {
-    commit('UPDATE_VISITED_VIEW', view);
+    commit("UPDATE_VISITED_VIEW", view);
   },
   delRightTags({ commit }, view) {
-    return new Promise(resolve => {
-      commit('DEL_RIGHT_VIEWS', view);
+    return new Promise((resolve) => {
+      commit("DEL_RIGHT_VIEWS", view);
       resolve([...state.visitedViews]);
     });
   },
   delLeftTags({ commit }, view) {
-    return new Promise(resolve => {
-      commit('DEL_LEFT_VIEWS', view);
+    return new Promise((resolve) => {
+      commit("DEL_LEFT_VIEWS", view);
       resolve([...state.visitedViews]);
     });
   },

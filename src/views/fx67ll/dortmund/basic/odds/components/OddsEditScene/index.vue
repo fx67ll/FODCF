@@ -267,9 +267,8 @@ export default {
           } else {
             data.matchId = this.editForm.matchId;
           }
-          if (this.editMode === "copy") {
-            data.activeFlag = "Y";
-          }
+          // 新增和复制版本统一创建后立即设为当前有效版本，避免多场比赛并存时需再次手动激活
+          data.activeFlag = "Y";
         } else {
           data.oddsId = this.editForm.oddsId;
           data.matchId = this.editForm.matchId;

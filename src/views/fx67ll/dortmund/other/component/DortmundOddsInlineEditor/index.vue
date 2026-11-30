@@ -64,24 +64,25 @@
       </div>
       <el-table :data="versions" size="small" row-key="oddsId" empty-text="暂无倍率版本">
         <el-table-column label="倍率编码" prop="oddsCode" min-width="150" show-overflow-tooltip />
-        <el-table-column label="状态" align="center" width="100">
+        <el-table-column label="状态" align="center" prop="activeFlag" width="100">
           <template slot-scope="scope">
             <el-tag :type="scope.row.activeFlag === 'Y' ? 'success' : 'info'" size="mini">
               {{ scope.row.activeFlag === "Y" ? "有效" : "历史" }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="来源时间" align="center" width="150" class-name="dortmund-nowrap-cell">
+        <el-table-column label="来源时间" align="center" prop="sourceTime" width="150" class-name="dortmund-nowrap-cell">
           <template slot-scope="scope">{{ formatDateTime(scope.row.sourceTime) }}</template>
         </el-table-column>
         <el-table-column label="让分值" align="center" prop="handicapValue" width="92" />
-        <el-table-column label="主/平/客" align="center" min-width="118">
+        <el-table-column label="主/平/客" align="center" prop="homeWinOdds" min-width="118">
           <template slot-scope="scope">
             {{ formatValue(scope.row.homeWinOdds) }} / {{ formatValue(scope.row.drawOdds) }} /
             {{ formatValue(scope.row.awayWinOdds) }}
           </template>
         </el-table-column>
-        <el-table-column label="创建时间" align="center" width="150" class-name="dortmund-nowrap-cell">
+        <el-table-column label="创建时间" align="center" prop="createTime" width="150" class-name="dortmund-nowrap-cell"
+          sortable>
           <template slot-scope="scope">{{ formatDateTime(scope.row.createTime) }}</template>
         </el-table-column>
         <el-table-column label="操作" align="center" class-name="dortmund-action-column" width="122" fixed="right">
@@ -144,10 +145,12 @@ import {
   ODDS_FORM_FIELDS,
   ODDS_MATRIX_ROWS,
   buildEmptyOdds,
+  buildNewOddsDraft,
   buildOddsRules,
   formatOddsWeight,
   trimOddsFields,
 } from "@/views/fx67ll/dortmund/other/utils/odds";
+import { generateBusinessCode } from "@/views/fx67ll/dortmund/other/utils/codeGenerator";
 
 export default {
   name: "DortmundOddsInlineEditor",
@@ -244,20 +247,20 @@ export default {
       this.editorMode = "create";
       this.editorSourceCode = null;
       this.activateNewVersion = true;
-      this.form = buildEmptyOdds();
+      this.form = buildNewOddsDraft();
       this.editorVisible = true;
       this.$nextTick(() => this.$refs.oddsForm && this.$refs.oddsForm.clearValidate());
     },
-    // 只复制数据库认可的倍率字段；编码留空，避免用户误用旧编码触发唯一索引冲突
+    // 只复制数据库认可的倍率字段；编码按复制版本重新生成，避免旧编码触发唯一索引冲突
     openCopy(source) {
       if (!source) {
         return;
       }
-      const form = buildEmptyOdds();
+      const form = buildNewOddsDraft();
       ODDS_FORM_FIELDS.forEach((field) => {
         form[field] = source[field] === undefined ? null : source[field];
       });
-      form.oddsCode = null;
+      form.oddsCode = generateBusinessCode("odds", form.sourceTime);
       this.form = form;
       this.editorMode = "copy";
       this.editorSourceCode = source.oddsCode;

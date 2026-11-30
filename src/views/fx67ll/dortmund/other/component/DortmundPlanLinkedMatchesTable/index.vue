@@ -23,20 +23,22 @@
           </span>
         </template>
       </el-table-column>
-      <el-table-column label="比赛结果" align="center" prop="matchResult" width="100">
+      <el-table-column label="比赛结果" align="center" prop="matchResult" width="80">
         <template slot-scope="scope">
           <dict-tag v-if="hasMatchResult(scope.row.matchResult)" :options="dict.type.fx67ll_match_result"
             :value="scope.row.matchResult" />
           <dortmund-result-empty-tag v-else />
         </template>
       </el-table-column>
-      <el-table-column label="倍率赛果" align="center" prop="oddsResult" width="150">
+      <el-table-column label="倍率赛果" align="center" prop="oddsResult" width="120">
         <template slot-scope="scope">
           <dortmund-odds-result-tags :value="scope.row.oddsResult" empty-text="未登记" />
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" class-name="dortmund-action-column" width="76" fixed="right">
+      <el-table-column label="操作" align="center" class-name="dortmund-action-column" width="120" fixed="right">
         <template slot-scope="scope">
+          <dortmund-action-button label="录入赛果" icon="el-icon-edit-outline" action="edit"
+            @click="openQuickResult(scope.row)" v-hasPermi="['dortmund:match:edit']" />
           <dortmund-action-button label="详情" icon="el-icon-document" action="detail"
             @click="openMatchDetail(scope.row)" />
         </template>
@@ -45,6 +47,8 @@
 
     <dortmund-match-detail-drawer :visible.sync="matchDetailVisible" :match-id="selectedMatchId"
       :snapshot="selectedMatch" :level="nestedLevel" />
+    <dortmund-quick-match-result-drawer :visible.sync="quickResultVisible" :match-id="quickResultMatchId"
+      :snapshot="quickResultMatch" :level="nestedLevel" @saved="handleQuickResultSaved" />
     <dortmund-team-detail-drawer :visible.sync="teamDetailVisible" :team-id="selectedTeamId"
       :snapshot="selectedTeamSnapshot" :level="nestedLevel" />
   </div>
@@ -55,6 +59,8 @@ import { DORTMUND_DRAWER_LAYOUT } from "@/views/fx67ll/dortmund/other/config/mod
 import DortmundActionButton from "@/views/fx67ll/dortmund/other/component/DortmundActionButton/index";
 import DortmundOddsResultTags from "@/views/fx67ll/dortmund/other/component/DortmundOddsResultTags/index";
 import DortmundMatchDetailDrawer from "@/views/fx67ll/dortmund/other/component/DortmundMatchDetailDrawer/index";
+import DortmundQuickMatchResultDrawer
+  from "@/views/fx67ll/dortmund/other/component/DortmundQuickMatchResultDrawer/index";
 import DortmundResultEmptyTag from "@/views/fx67ll/dortmund/other/component/DortmundResultEmptyTag/index";
 import DortmundTeamDetailDrawer from "@/views/fx67ll/dortmund/other/component/DortmundTeamDetailDrawer/index";
 
@@ -63,7 +69,7 @@ export default {
   dicts: ["fx67ll_match_result"],
   components: {
     DortmundActionButton, DortmundOddsResultTags, DortmundMatchDetailDrawer, DortmundResultEmptyTag,
-    DortmundTeamDetailDrawer,
+    DortmundTeamDetailDrawer, DortmundQuickMatchResultDrawer,
   },
   props: {
     // 方案详情或列表快照中的关联比赛集合。
@@ -86,6 +92,9 @@ export default {
       matchDetailVisible: false,
       selectedMatchId: null,
       selectedMatch: null,
+      quickResultVisible: false,
+      quickResultMatchId: null,
+      quickResultMatch: {},
       teamDetailVisible: false,
       selectedTeamId: null,
       selectedTeamSnapshot: {},
@@ -98,7 +107,7 @@ export default {
       return Math.min(DORTMUND_DRAWER_LAYOUT.maxLevel, Math.max(1, normalized) + 1);
     },
     nestedDetailVisible() {
-      return this.matchDetailVisible || this.teamDetailVisible;
+      return this.matchDetailVisible || this.quickResultVisible || this.teamDetailVisible;
     },
   },
   watch: {
@@ -125,6 +134,23 @@ export default {
       this.selectedMatch = { ...row };
       this.selectedMatchId = row.matchId;
       this.matchDetailVisible = true;
+    },
+    // 方案关联比赛直接打开共用赛果弹窗，不离开方案详情。
+    openQuickResult(row) {
+      if (!row || row.matchId === null || row.matchId === undefined) {
+        return;
+      }
+      this.quickResultMatch = { ...row };
+      this.quickResultMatchId = row.matchId;
+      this.quickResultVisible = true;
+    },
+    handleQuickResultSaved(payload) {
+      const row = (this.matches || []).find((item) => String(item.matchId) === String(payload.matchId));
+      if (row) {
+        row.matchResult = payload.matchResult;
+        row.oddsResult = payload.oddsResult;
+      }
+      this.$emit("match-updated", payload);
     },
     // 主客队名称沿用比赛记录的点击反馈，直接查看对应球队详情。
     openTeamDetail(row, side) {

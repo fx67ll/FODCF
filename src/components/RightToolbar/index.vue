@@ -7,6 +7,8 @@
       <el-tooltip class="item" content="刷新" placement="top">
         <el-button size="mini" circle icon="el-icon-refresh" @click="refresh()" />
       </el-tooltip>
+      <!-- 允许业务页在刷新按钮右侧挂载局部快捷操作，避免改动公共工具栏结构。 -->
+      <slot name="after-refresh"></slot>
       <el-tooltip class="item" content="显隐列" placement="top" v-if="columns">
         <el-button size="mini" circle icon="el-icon-menu" @click="showColumn()" />
       </el-tooltip>
