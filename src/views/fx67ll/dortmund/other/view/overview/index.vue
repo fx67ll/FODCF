@@ -12,7 +12,7 @@
           <p>{{ heroDateText }} · 聚合行动全部页面入口，从基础资料、回报组合AI到盈亏模拟，一页直达</p>
         </div>
       </div>
-      <el-button type="success" plain icon="el-icon-share" @click="handleJump(pageComponents.workflow)">
+      <el-button type="success" plain icon="el-icon-share" @click="workflowVisible = true">
         查看全流程图
       </el-button>
     </div>
@@ -70,6 +70,32 @@
         </div>
       </div>
     </div>
+
+    <!-- 全流程图改为共享详情侧弹窗，复用统一头部、遮罩与关闭动画 -->
+    <dortmund-detail-drawer :visible.sync="workflowVisible" title="自由发电机计划 · 全流程" subtitle="从数据基石到运行观测，点击已上线节点可直达对应业务页面"
+      icon="el-icon-share" tone="green" size="1180px" feature="workflow">
+      <div class="workflow-drawer-panel">
+        <div class="workflow-drawer-hero">
+          <span class="workflow-drawer-mark"><i class="el-icon-share"></i></span>
+          <div class="workflow-drawer-copy">
+            <strong>全流程交付图谱</strong>
+            <p>{{ workflowProgressHint }}</p>
+          </div>
+          <div class="workflow-drawer-progress">
+            <span>{{ doneNodeCount }} / {{ totalNodeCount }}</span>
+            <small>节点已上线</small>
+            <i :style="{ width: progressPercent + '%' }"></i>
+          </div>
+        </div>
+        <div class="workflow-drawer-legend">
+          <span><i class="workflow-legend-dot is-done"></i>已上线 {{ doneNodeCount }} 个</span>
+          <span><i class="workflow-legend-dot is-todo"></i>后续阶段 {{ todoNodeCount }} 个</span>
+          <span class="workflow-drawer-tip"><i class="el-icon-info"></i>点击已上线节点，侧弹窗会保留为可返回的上下文</span>
+        </div>
+        <workflow-timeline :stages="workflowStages" :progress-percent="progressPercent"
+          @navigate="handleWorkflowNavigate" />
+      </div>
+    </dortmund-detail-drawer>
   </div>
 </template>
 
@@ -85,30 +111,23 @@ import { resolveRoutePathByComponent, resolveRoutePathByMenuComponent } from "@/
 
 import OverviewStatCards from "./components/OverviewStatCards/index.vue";
 import OverviewExtraBrief from "./components/OverviewExtraBrief/index.vue";
-
-// 各子页面的菜单 component 值（与负责人手工菜单维护口径一致，用于解析真实跳转路径）
-const PAGE_COMPONENTS = {
-  season: "fx67ll/dortmund/basic/season/index",
-  team: "fx67ll/dortmund/basic/team/index",
-  match: "fx67ll/dortmund/basic/match/index",
-  odds: "fx67ll/dortmund/basic/odds/index",
-  returnCombination: "fx67ll/dortmund/return/index",
-  plan: "fx67ll/dortmund/plan/index",
-  info: "fx67ll/dortmund/basic/info/index",
-  extra: "fx67ll/dortmund/extra/index",
-  workflow: "fx67ll/dortmund/other/view/workflow/index",
-};
-
-// 外快盈亏页模式本地持久缓存的key（与 extra/index.vue 保持一致）
-const EXTRA_PAGE_MODE_KEY = "dortmund-extra-page-mode";
+import DortmundDetailDrawer from "@/views/fx67ll/dortmund/other/component/DortmundDetailDrawer/index";
+import WorkflowTimeline from "@/views/fx67ll/dortmund/other/component/WorkflowTimeline/index";
+import {
+  DORTMUND_EXTRA_PAGE_MODE_KEY as EXTRA_PAGE_MODE_KEY,
+  DORTMUND_WORKFLOW_PAGE_COMPONENTS as PAGE_COMPONENTS,
+  DORTMUND_WORKFLOW_STAGES,
+} from "@/views/fx67ll/dortmund/other/config/workflow";
 
 export default {
   name: "DortmundOverview",
-  components: { OverviewStatCards, OverviewExtraBrief },
+  components: { OverviewStatCards, OverviewExtraBrief, DortmundDetailDrawer, WorkflowTimeline },
   data() {
     return {
       // 页面组件常量（模板内使用）
       pageComponents: PAGE_COMPONENTS,
+      workflowVisible: false,
+      workflowStages: [...DORTMUND_WORKFLOW_STAGES],
       // 数据卡片配置（subText 为副标题取值函数，从同一次接口返回的 rows[0] 派生；统计加载由卡片组件自理）
       statCards: [
         { key: "season", label: "赛季总数", icon: "el-icon-trophy", componentPath: PAGE_COMPONENTS.season, apiFunc: listSeason },
@@ -222,6 +241,35 @@ export default {
             },
           ],
         },
+        {
+          title: "运行复核与结果沉淀",
+          icon: "el-icon-data-analysis",
+          desc: "异步任务治理、多模型复核、实际执行数据与倍率选择统计形成完整闭环",
+          layout: "three",
+          cards: [
+            {
+              title: "异步任务监控",
+              icon: "el-icon-monitor",
+              desc: "查看租约、尝试次数和异常批次，管理员可停止运行中任务并清理失效记录",
+              features: ["运行观测", "受控停止", "异常清理"],
+              action: { type: "jump", componentPath: PAGE_COMPONENTS.returnCombination },
+            },
+            {
+              title: "多模型交叉复核",
+              icon: "el-icon-connection",
+              desc: "同一分析批次分别规划与分析，再由后端统一校验、复算和去重，减少单模型偏置",
+              features: ["模型池", "证据合并", "整批闭环"],
+              action: { type: "jump", componentPath: PAGE_COMPONENTS.returnCombination },
+            },
+            {
+              title: "实际执行与统计",
+              icon: "el-icon-data-analysis",
+              desc: "组合维护实际本金、倍率与回报；详情按 SQL 聚合逐场选择，方案可汇总全部关联组合",
+              features: ["自动推算", "方案锁定", "跨组合统计"],
+              action: { type: "jump", componentPath: PAGE_COMPONENTS.plan },
+            },
+          ],
+        },
       ],
       // 标准操作流指引步骤（tip 为悬停提示文案）
       flowSteps: [
@@ -231,7 +279,9 @@ export default {
         { text: "维护有效倍率", tip: "按比赛冻结六类倍率与权重", type: "jump", componentPath: PAGE_COMPONENTS.odds },
         { text: "生成回报组合", tip: "可选择自动AI异步分析，或创建人工AI任务导出并回填", type: "jump", componentPath: PAGE_COMPONENTS.returnCombination },
         { text: "采用回报组合", tip: "采用后方可进入方案计划与图片管理", type: "jump", componentPath: PAGE_COMPONENTS.returnCombination },
+        { text: "登记实际执行", tip: "填写任意两项实际口径后自动推算第三项", type: "jump", componentPath: PAGE_COMPONENTS.returnCombination },
         { text: "编写方案计划", tip: "围绕比赛沉淀方案并关联", type: "jump", componentPath: PAGE_COMPONENTS.plan },
+        { text: "复核倍率统计", tip: "在组合或方案详情查看逐场倍率选择与赛果", type: "jump", componentPath: PAGE_COMPONENTS.plan },
         { text: "录入信息点", tip: "沉淀客观信息供后续分析", type: "jump", componentPath: PAGE_COMPONENTS.info },
         { text: "记录外快盈亏", tip: "真实盈亏入账并关联方案", type: "extra", extraMode: "extra" },
         { text: "数值模拟验证", tip: "版本化模拟验证策略", type: "extra", extraMode: "simulate" },
@@ -258,6 +308,24 @@ export default {
       const weekTexts = ["日", "一", "二", "三", "四", "五", "六"];
       const now = new Date();
       return `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 星期${weekTexts[now.getDay()]}`;
+    },
+    totalNodeCount() {
+      return this.workflowStages.reduce((sum, stage) => sum + stage.nodes.length, 0);
+    },
+    doneNodeCount() {
+      return this.workflowStages.reduce(
+        (sum, stage) => sum + stage.nodes.filter((node) => node.done).length, 0);
+    },
+    todoNodeCount() {
+      return this.totalNodeCount - this.doneNodeCount;
+    },
+    progressPercent() {
+      return this.totalNodeCount ? Math.round((this.doneNodeCount / this.totalNodeCount) * 100) : 0;
+    },
+    workflowProgressHint() {
+      const frontier = this.workflowStages.find((stage) => !stage.nodes.every((node) => node.done));
+      if (!frontier) return `全部 ${this.totalNodeCount} 个节点已上线，全流程交付完成`;
+      return `已上线 ${this.doneNodeCount}/${this.totalNodeCount} · 当前推进至「${frontier.title}」`;
     },
   },
   methods: {
@@ -287,6 +355,15 @@ export default {
       }
       this.$router.push(path).catch(() => { });
     },
+    // 侧弹窗内节点跳转与外快盈亏模式预置复用总览页统一跳转逻辑。
+    handleWorkflowNavigate(node) {
+      if (!node || !node.done || !node.componentPath) return;
+      if (node.extraMode) {
+        localStorage.setItem(EXTRA_PAGE_MODE_KEY, node.extraMode);
+      }
+      this.workflowVisible = false;
+      this.handleJump(node.componentPath);
+    },
   },
 };
 </script>
@@ -306,7 +383,10 @@ export default {
   --ov-shadow-hover: 0 16px 34px rgba(46, 204, 113, 0.16);
 
   min-height: calc(100vh - 84px);
+  width: 100%;
+  max-width: 100%;
   padding: 22px;
+  overflow-x: clip;
   cursor: default;
   color: var(--ov-ink);
   background: radial-gradient(circle at 92% 0%, rgba(46, 204, 113, 0.12), transparent 22%),
@@ -315,20 +395,49 @@ export default {
 
 /* ===== 顶部欢迎横幅 ===== */
 .overview-hero {
+  position: relative;
   display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  min-width: 0;
   padding: 22px;
+  overflow: hidden;
   background: linear-gradient(135deg, #ffffff 0%, #f2fbf6 100%);
   border: 1px solid var(--ov-border);
   border-radius: 18px;
   box-shadow: var(--ov-shadow);
   animation: overviewFadeUp 0.35s ease both;
+
+  &::after {
+    position: absolute;
+    top: -55%;
+    left: -12%;
+    width: 34%;
+    height: 210%;
+    pointer-events: none;
+    content: "";
+    background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, .7) 48%, transparent 100%);
+    transform: rotate(12deg) translateX(-180%);
+    animation: overviewSheen 7s ease-in-out 1.2s infinite;
+  }
 }
 
 .overview-hero-left {
   display: flex;
+  flex: 1 1 520px;
+  min-width: 0;
   align-items: center;
+}
+
+.overview-hero-text {
+  min-width: 0;
+
+  h2,
+  p {
+    overflow-wrap: anywhere;
+  }
 }
 
 .overview-hero-icon {
@@ -369,6 +478,8 @@ export default {
 
 .overview-section-header {
   display: flex;
+  gap: 8px 12px;
+  flex-wrap: wrap;
   align-items: baseline;
   margin-bottom: 14px;
 }
@@ -384,19 +495,19 @@ export default {
 }
 
 .overview-section-desc {
-  margin-left: 12px;
+  min-width: 0;
   font-size: 12px;
   color: var(--ov-muted);
 }
 
 .overview-cards {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 14px;
 }
 
 .overview-section-two .overview-cards {
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
 }
 
 .action-card {
@@ -406,6 +517,7 @@ export default {
   border-radius: 14px;
   box-shadow: var(--ov-shadow);
   cursor: pointer;
+  min-width: 0;
   transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
   animation: overviewFadeUp 0.35s ease both;
 
@@ -481,6 +593,7 @@ export default {
   font-size: 12px;
   line-height: 1.5;
   color: var(--ov-ink-soft);
+  overflow-wrap: anywhere;
 }
 
 .action-card-features {
@@ -525,6 +638,7 @@ export default {
 
 .flow-step {
   display: flex;
+  min-width: 0;
   align-items: center;
   padding: 8px 14px;
   margin-bottom: 8px;
@@ -532,6 +646,7 @@ export default {
   border: 1px solid var(--ov-border);
   border-radius: 999px;
   cursor: pointer;
+  animation: overviewFadeUp 0.32s ease both;
   transition: all 0.25s ease;
 
   &:hover {
@@ -578,6 +693,132 @@ export default {
   opacity: 0.55;
 }
 
+/* ===== 全流程侧弹窗 ===== */
+.workflow-drawer-panel {
+  display: grid;
+  gap: 14px;
+  animation: overviewFadeUp 0.3s ease both;
+}
+
+.workflow-drawer-hero {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  padding: 16px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #f6fdf9 0%, #ecf9f1 100%);
+  border: 1px solid #d7ece0;
+  border-radius: 14px;
+}
+
+.workflow-drawer-mark {
+  display: grid;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  color: #fff;
+  background: linear-gradient(135deg, #2ecc71, #56c983);
+  border-radius: 11px;
+  box-shadow: 0 7px 16px rgba(46, 204, 113, .22);
+  place-items: center;
+}
+
+.workflow-drawer-copy {
+  flex: 1;
+  min-width: 0;
+
+  strong {
+    font-size: 14px;
+    color: #2d5040;
+  }
+
+  p {
+    margin: 4px 0 0;
+    font-size: 11px;
+    line-height: 1.5;
+    color: #7e9287;
+  }
+}
+
+.workflow-drawer-progress {
+  position: relative;
+  flex: 0 0 150px;
+  padding: 9px 11px 13px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, .78);
+  border: 1px solid #dcece4;
+  border-radius: 10px;
+
+  span {
+    display: block;
+    font-size: 14px;
+    font-weight: 700;
+    color: #2a6f4c;
+  }
+
+  small {
+    font-size: 10px;
+    color: #8a9a91;
+  }
+
+  &::after {
+    position: absolute;
+    bottom: 6px;
+    left: 11px;
+    width: calc(100% - 22px);
+    height: 3px;
+    content: "";
+    background: #deeee6;
+    border-radius: 999px;
+  }
+
+  i {
+    position: absolute;
+    bottom: 6px;
+    left: 11px;
+    max-width: calc(100% - 22px);
+    height: 3px;
+    background: linear-gradient(90deg, #2ecc71, #7bd49c);
+    border-radius: 999px;
+    transition: width .5s ease;
+  }
+}
+
+.workflow-drawer-legend {
+  display: flex;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 9px 12px;
+  font-size: 11px;
+  color: #6d7f76;
+  background: #fafdfb;
+  border: 1px solid #e4f0e9;
+  border-radius: 10px;
+}
+
+.workflow-legend-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+}
+
+.workflow-legend-dot.is-done {
+  background: #2ecc71;
+  box-shadow: 0 0 0 3px rgba(46, 204, 113, .14);
+}
+
+.workflow-legend-dot.is-todo {
+  background: #c8d4cd;
+}
+
+.workflow-drawer-tip {
+  margin-left: auto;
+  color: #8b9a92;
+}
+
 /* ===== 入场动画 ===== */
 @keyframes overviewFadeUp {
   from {
@@ -591,13 +832,26 @@ export default {
   }
 }
 
-/* ===== 响应式：窄屏降列 ===== */
-@media screen and (max-width: 1000px) {
+@keyframes overviewSheen {
 
-  .overview-cards,
-  .overview-section-two .overview-cards {
-    grid-template-columns: 1fr;
+  0%,
+  72% {
+    transform: rotate(12deg) translateX(-180%);
   }
+
+  100% {
+    transform: rotate(12deg) translateX(620%);
+  }
+}
+
+/* ===== 响应式：窄屏降列 ===== */
+@media screen and (max-width: 1180px) {
+  .overview-hero-left {
+    flex-basis: 100%;
+  }
+}
+
+@media screen and (max-width: 1000px) {
 
   .overview-hero {
     flex-direction: column;
@@ -606,6 +860,51 @@ export default {
     .el-button {
       margin-top: 14px;
     }
+  }
+
+  .workflow-drawer-hero {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .workflow-drawer-progress {
+    flex-basis: 100%;
+  }
+}
+
+@media screen and (max-width: 720px) {
+  .dortmund-overview {
+    padding: 14px;
+  }
+
+  .overview-hero {
+    padding: 16px;
+  }
+
+  .overview-hero-icon {
+    margin-right: 11px;
+  }
+
+  .overview-hero-text h2 {
+    font-size: 18px;
+  }
+
+  .overview-section-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .flow-step-item,
+  .flow-step {
+    max-width: 100%;
+  }
+
+  .flow-step-text {
+    overflow-wrap: anywhere;
+  }
+
+  .workflow-drawer-tip {
+    margin-left: 0;
   }
 }
 </style>

@@ -228,10 +228,10 @@ export const DORTMUND_RETURN_CONFIG = Object.freeze({
   maxBusinessAmount: DORTMUND_NUMERIC.maxBusinessAmount,
 });
 
-/** 回报组合页面轮询：3 秒 × 900 次覆盖 2400 秒默认租约，并留出终止写入与网络重试余量。 */
+/** 回报组合页面轮询：3 秒 × 1400 次覆盖交叉复核最低 2985 秒租约，并留出终止写入与网络重试余量。 */
 export const DORTMUND_RETURN_POLLING = Object.freeze({
   intervalMs: 3000,
-  maxCount: 900,
+  maxCount: 1400,
   maxConsecutiveErrors: 5,
 });
 

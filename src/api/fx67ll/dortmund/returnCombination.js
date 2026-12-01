@@ -23,6 +23,15 @@ export function getReturnBusinessObjectives() {
   });
 }
 
+// 查询后端多模型交叉复核能力；仅在配置了至少两种模型时允许开启。
+export function getCrossVerificationCapability() {
+  return request({
+    url: "/dortmund/return/cross-verification-capability",
+    method: "get",
+    silentError: true,
+  });
+}
+
 // 生成回报组合
 export function generateReturnCombination(data) {
   return request({
@@ -138,6 +147,31 @@ export function getCombination(combinationId) {
   }
   return request({
     url: "/dortmund/return/" + normalizedId,
+    method: "get",
+  });
+}
+
+// 保存回报组合的实际本金、实际倍率与实际回报；服务端会再次校验方案关联锁定。
+export function updateCombinationActualMetrics(combinationId, data) {
+  const normalizedId = normalizePositiveId(combinationId);
+  if (!normalizedId) {
+    return Promise.reject(createInvalidIdError("回报组合编号无效"));
+  }
+  return request({
+    url: "/dortmund/return/" + normalizedId + "/actual",
+    method: "post",
+    data,
+  });
+}
+
+// 查询回报组合逐场倍率选择统计；由后端SQL聚合，不依赖新增统计字段。
+export function getCombinationOddsStatistics(combinationId) {
+  const normalizedId = normalizePositiveId(combinationId);
+  if (!normalizedId) {
+    return Promise.reject(createInvalidIdError("回报组合编号无效"));
+  }
+  return request({
+    url: "/dortmund/return/" + normalizedId + "/odds-statistics",
     method: "get",
   });
 }

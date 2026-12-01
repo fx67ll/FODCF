@@ -557,8 +557,12 @@
             <span>观察处理中任务、重试窗口与异常批次；运行数据不包含业务大文本快照</span>
           </div>
           <div class="return-drawer-heading-tools">
-            <span class="return-drawer-chip">运行中 <b>{{ asyncMonitorCount("runningCount") }}</b></span>
-            <span class="return-drawer-chip">更新于 {{ asyncMonitorRefreshLabel }}</span>
+            <span class="return-drawer-chip async-monitor-live-chip">
+              <i class="async-monitor-live-dot"></i>运行中 <b>{{ asyncMonitorCount("runningCount") }}</b>
+            </span>
+            <span class="return-drawer-chip" :class="{ 'is-refreshing': asyncMonitorLoading }">
+              更新于 {{ asyncMonitorRefreshLabel }}
+            </span>
             <el-button size="mini" type="success" plain icon="el-icon-refresh" :loading="asyncMonitorLoading"
               @click="refreshAsyncMonitor(false)">刷新</el-button>
             <el-button v-hasPermi="['dortmund:return:monitor:cleanup']" size="mini" type="danger" plain
@@ -572,7 +576,8 @@
           :closable="false" :title="`${asyncMonitorCount('staleRunningCount')} 条处理中任务的租约已过期，请检查节点状态或清理异常任务。`" />
 
         <div class="async-monitor-stats">
-          <div v-for="card in asyncMonitorStats" :key="card.key" :class="['async-monitor-stat', `is-${card.tone}`]">
+          <div v-for="(card, index) in asyncMonitorStats" :key="card.key"
+            :class="['async-monitor-stat', `is-${card.tone}`]" :style="{ animationDelay: `${index * 45}ms` }">
             <span class="async-monitor-stat-icon"><i :class="card.icon"></i></span>
             <div>
               <span>{{ card.label }}</span>
@@ -592,16 +597,20 @@
           </template>
         </el-alert>
 
-        <section class="async-monitor-section">
+        <section class="async-monitor-section async-monitor-section-running">
           <header class="async-monitor-section-heading">
             <div>
               <i class="el-icon-video-play"></i>
               <strong>运行中任务</strong>
               <span>按租约到期时间排序，最长串行链路约 30 分钟</span>
             </div>
-            <el-tag size="mini" type="success" effect="plain">{{ runningTasks.length }} 条</el-tag>
+            <div class="async-monitor-section-tools">
+              <span class="async-monitor-live-badge"><i></i>实时</span>
+              <el-tag size="mini" type="success" effect="plain">{{ runningTasks.length }} 条</el-tag>
+            </div>
           </header>
-          <el-table :data="runningTasks" size="mini" border class="async-monitor-table" empty-text="当前没有运行中的异步分析任务">
+          <el-table :data="runningTasks" size="mini" border class="async-monitor-table"
+            :row-class-name="runningTaskRowClass" empty-text="当前没有运行中的异步分析任务">
             <el-table-column label="批次编码" prop="generationCode" min-width="180" show-overflow-tooltip />
             <el-table-column label="模式" width="82" align="center">
               <template slot-scope="scope">{{ formatGenerationMode(scope.row.generationMode) }}</template>
@@ -614,13 +623,22 @@
             </el-table-column>
             <el-table-column label="租约剩余" width="112" align="center">
               <template slot-scope="scope">
-                <el-tag size="mini" :type="isAsyncTaskStale(scope.row) ? 'danger' : 'success'" effect="plain">
-                  {{ formatAsyncLease(scope.row) }}
-                </el-tag>
+                <div class="async-lease-cell" :class="{ 'is-stale': isAsyncTaskStale(scope.row) }">
+                  <el-tag size="mini" :type="isAsyncTaskStale(scope.row) ? 'danger' : 'success'" effect="plain">
+                    {{ formatAsyncLease(scope.row) }}
+                  </el-tag>
+                  <span class="async-lease-bar">
+                    <span :style="{ width: `${asyncLeaseProgress(scope.row)}%` }"></span>
+                  </span>
+                </div>
               </template>
             </el-table-column>
             <el-table-column label="证据流程" width="100" align="center">
-              <template slot-scope="scope">{{ formatEvidenceStatus(scope.row.aiEvidenceStatus) }}</template>
+              <template slot-scope="scope">
+                <span :class="['async-evidence-state', asyncEvidenceClass(scope.row.aiEvidenceStatus)]">
+                  {{ formatEvidenceStatus(scope.row.aiEvidenceStatus) }}
+                </span>
+              </template>
             </el-table-column>
             <el-table-column label="受理时间" width="150" align="center">
               <template slot-scope="scope">{{ formatDateTime(scope.row.startedTime) }}</template>
@@ -646,7 +664,8 @@
             </div>
             <el-tag size="mini" type="danger" effect="plain">{{ abnormalTasks.length }} 条</el-tag>
           </header>
-          <el-table :data="abnormalTasks" size="mini" border class="async-monitor-table" empty-text="当前没有失败或租约异常的异步任务">
+          <el-table :data="abnormalTasks" size="mini" border class="async-monitor-table"
+            :row-class-name="abnormalTaskRowClass" empty-text="当前没有失败或租约异常的异步任务">
             <el-table-column label="批次编码" prop="generationCode" min-width="180" show-overflow-tooltip />
             <el-table-column label="状态" width="100" align="center">
               <template slot-scope="scope">
@@ -680,6 +699,12 @@
         :can-view-reason="hasRemarkQueryPermission" />
       <return-analysis-result v-else :combination="combinationDetail" :batch="combinationBatchContext"
         :can-view-reason="hasRemarkQueryPermission" />
+
+      <dortmund-odds-statistics-panel :rows="combinationDetail.oddsStatistics || []"
+        title="组合倍率选择统计" subtitle="逐场展示组合已选倍率、倍率快照与比赛赛果，数据由后端 SQL 聚合返回" />
+
+      <dortmund-actual-metrics-editor :combination="combinationDetail"
+        :locked="Boolean(combinationDetail.planLinked)" @saved="handleActualMetricsSaved" />
 
       <dortmund-detail-card v-if="hasImageQueryPermission" title="组合图片" icon="el-icon-picture-outline" tone="amber">
         <return-image-upload :combination-id="combinationDetail.combinationId || null"
@@ -743,6 +768,10 @@ import DortmundActionButton from "@/views/fx67ll/dortmund/other/component/Dortmu
 import DortmundVerificationStatusTag
   from "@/views/fx67ll/dortmund/other/component/DortmundVerificationStatusTag/index";
 import DortmundExportMenu from "@/views/fx67ll/dortmund/other/component/DortmundExportMenu/index";
+import DortmundActualMetricsEditor
+  from "@/views/fx67ll/dortmund/other/component/DortmundActualMetricsEditor/index";
+import DortmundOddsStatisticsPanel
+  from "@/views/fx67ll/dortmund/other/component/DortmundOddsStatisticsPanel/index";
 import ReturnImageUpload from "./components/ReturnImageUpload/index";
 import ManualAiTaskPanel from "./components/ManualAiTaskPanel/index";
 import ReturnAiWorkflow from "./components/ReturnAiWorkflow/index";
@@ -765,7 +794,8 @@ export default {
     DortmundMatchSelectorModal, ReturnImageUpload, ManualAiTaskPanel,
     ReturnAiWorkflow, ReturnAnalysisResult, ReturnManualResult,
     DortmundDetailDrawer, DortmundDetailCard, DortmundActionButton, DortmundDetailBlock,
-    DortmundVerificationStatusTag, DortmundExportMenu,
+    DortmundVerificationStatusTag, DortmundExportMenu, DortmundActualMetricsEditor,
+    DortmundOddsStatisticsPanel,
   },
   data() {
     return {
@@ -1036,6 +1066,36 @@ export default {
         return `${remainSeconds}秒`;
       }
       return `${Math.floor(remainSeconds / 60)}分${remainSeconds % 60}秒`;
+    },
+    // 租约进度按“受理时间到租约到期时间”的剩余比例绘制，过期任务归零并切换为警示色。
+    asyncLeaseProgress(row) {
+      const leaseTime = this.parseTime(row && row.leaseExpireTime, "{y}-{m}-{d} {h}:{i}:{s}");
+      if (!leaseTime) {
+        return 0;
+      }
+      const leaseTimestamp = new Date(leaseTime.replace(/-/g, "/")).getTime();
+      if (!Number.isFinite(leaseTimestamp)) {
+        return 0;
+      }
+      const startedTime = this.parseTime(row && (row.startedTime || row.createTime), "{y}-{m}-{d} {h}:{i}:{s}");
+      const startedTimestamp = startedTime ? new Date(startedTime.replace(/-/g, "/")).getTime() : NaN;
+      // 缺少受理时间时按 30 分钟默认租约估算，仅用于视觉进度，不参与业务判断。
+      const windowStart = Number.isFinite(startedTimestamp) ? startedTimestamp : leaseTimestamp - 30 * 60 * 1000;
+      const total = leaseTimestamp - windowStart;
+      if (total <= 0) {
+        return 0;
+      }
+      return Math.max(0, Math.min(100, Math.round(((leaseTimestamp - Date.now()) / total) * 100)));
+    },
+    runningTaskRowClass({ row }) {
+      return ["async-task-row", "is-running", this.isAsyncTaskStale(row) ? "is-stale" : ""].filter(Boolean).join(" ");
+    },
+    abnormalTaskRowClass({ row }) {
+      return ["async-task-row", "is-abnormal", this.isAsyncTaskStale(row) ? "is-stale" : ""].filter(Boolean).join(" ");
+    },
+    asyncEvidenceClass(value) {
+      const classes = { P: "is-planning", R: "is-retrieving", S: "is-ready", F: "is-failed" };
+      return classes[value] || "is-idle";
     },
     // 轮询只在监控抽屉打开时运行，静默刷新失败时保留上一次快照。
     refreshAsyncMonitor(showLoading = true) {
@@ -1715,6 +1775,10 @@ export default {
       }).finally(() => {
         if (showLoading) this.combinationLoading = false;
       });
+    },
+    // 实际执行数据保存后合并服务端返回值，列表卡片无需额外刷新即可保持最新口径。
+    handleActualMetricsSaved(latest) {
+      this.combinationDetail = { ...this.combinationDetail, ...(latest || {}) };
     },
     isPositiveId(value) {
       return Boolean(this.normalizePositiveId(value));
@@ -2691,6 +2755,25 @@ export default {
   gap: 16px;
 }
 
+.async-monitor-live-chip {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.async-monitor-live-dot {
+  width: 7px;
+  height: 7px;
+  background: #2ecc71;
+  border-radius: 50%;
+  box-shadow: 0 0 0 0 rgba(46, 204, 113, .38);
+  animation: asyncMonitorPulse 1.6s ease-out infinite;
+}
+
+.return-drawer-chip.is-refreshing {
+  animation: asyncMonitorSoftBlink 1s ease-in-out infinite;
+}
+
 .async-monitor-alert {
   border-radius: 12px;
 }
@@ -2702,21 +2785,44 @@ export default {
 }
 
 .async-monitor-stat {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
   padding: 13px 14px;
+  overflow: hidden;
   background: #fff;
   border: 1px solid #e4eee8;
   border-radius: 14px;
   box-shadow: 0 6px 18px rgba(46, 204, 113, 0.06);
+  animation: asyncMonitorStatIn .36s ease both;
   transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+
+  &::after {
+    position: absolute;
+    top: -45%;
+    left: -35%;
+    width: 40%;
+    height: 190%;
+    content: "";
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .7), transparent);
+    transform: rotate(18deg);
+    transition: left .55s ease;
+  }
 
   &:hover {
     border-color: #cde9d8;
-    box-shadow: 0 10px 24px rgba(46, 204, 113, 0.12);
-    transform: translateY(-2px);
+    box-shadow: 0 12px 28px rgba(46, 204, 113, 0.15);
+    transform: translateY(-3px);
+  }
+
+  &:hover::after {
+    left: 120%;
+  }
+
+  &:hover .async-monitor-stat-icon {
+    transform: rotate(-7deg) scale(1.08);
   }
 
   >div {
@@ -2778,14 +2884,40 @@ export default {
   color: #269d5c;
   background: #eaf8f0;
   border-radius: 10px;
+  transition: transform .24s ease, background-color .24s ease;
 }
 
 .async-monitor-section {
+  position: relative;
   overflow: hidden;
   background: #fff;
   border: 1px solid #e4eee8;
   border-radius: 14px;
   box-shadow: 0 6px 18px rgba(46, 204, 113, 0.05);
+  animation: asyncMonitorSectionIn .34s ease both;
+}
+
+.async-monitor-section-running {
+  border-color: #cfe9d9;
+  box-shadow: 0 8px 24px rgba(46, 204, 113, .08);
+
+  &::before {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    width: 100%;
+    height: 2px;
+    content: "";
+    background: linear-gradient(90deg, transparent, #2ecc71, transparent);
+    background-size: 220% 100%;
+    animation: asyncMonitorScan 2.8s linear infinite;
+    pointer-events: none;
+  }
+
+  .async-monitor-section-heading > div > i {
+    animation: asyncMonitorIconPulse 1.9s ease-in-out infinite;
+  }
 }
 
 .async-monitor-section-heading {
@@ -2823,6 +2955,34 @@ export default {
   }
 }
 
+.async-monitor-section-tools {
+  display: inline-flex !important;
+  flex-shrink: 0;
+  gap: 7px !important;
+  align-items: center;
+}
+
+.async-monitor-section-heading .async-monitor-live-badge {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #238d54;
+  background: #eaf9f0;
+  border: 1px solid #d3eedf;
+  border-radius: 999px;
+
+  i {
+    width: 5px;
+    height: 5px;
+    background: #2ecc71;
+    border-radius: 50%;
+    animation: asyncMonitorPulse 1.6s ease-out infinite;
+  }
+}
+
 .async-monitor-table {
   width: 100%;
 
@@ -2835,6 +2995,124 @@ export default {
     color: #486057;
     background: #f5faf7;
   }
+
+  ::v-deep .el-table__body tr > td {
+    transition: background-color .2s ease;
+  }
+
+  ::v-deep .el-table__body tr:hover > td {
+    background: #f1faf5 !important;
+  }
+
+  ::v-deep .async-task-row {
+    animation: asyncMonitorRowIn .34s ease both;
+  }
+
+  ::v-deep .async-task-row:nth-child(2) {
+    animation-delay: .04s;
+  }
+
+  ::v-deep .async-task-row:nth-child(3) {
+    animation-delay: .08s;
+  }
+
+  ::v-deep .async-task-row:nth-child(4) {
+    animation-delay: .12s;
+  }
+
+  ::v-deep .async-task-row:nth-child(5) {
+    animation-delay: .16s;
+  }
+
+  ::v-deep .async-task-row.is-running > td:first-child {
+    box-shadow: inset 3px 0 0 #2ecc71;
+  }
+
+  ::v-deep .async-task-row.is-stale > td:first-child,
+  ::v-deep .async-task-row.is-abnormal > td:first-child {
+    box-shadow: inset 3px 0 0 #e6a23c;
+  }
+}
+
+.async-lease-cell {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+
+  &.is-stale .async-lease-bar span {
+    background: linear-gradient(90deg, #f4b45f, #e6a23c);
+  }
+}
+
+.async-lease-bar {
+  display: block;
+  width: 74px;
+  height: 4px;
+  overflow: hidden;
+  background: #edf5f0;
+  border-radius: 999px;
+
+  span {
+    position: relative;
+    display: block;
+    height: 100%;
+    overflow: hidden;
+    background: linear-gradient(90deg, #67d99a, #2ecc71);
+    border-radius: inherit;
+    transition: width .55s ease;
+
+    &::after {
+      position: absolute;
+      inset: 0;
+      content: "";
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .75), transparent);
+      transform: translateX(-100%);
+      animation: asyncMonitorLeaseShine 1.9s ease-in-out infinite;
+    }
+  }
+}
+
+.async-evidence-state {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 11px;
+  color: #718078;
+
+  &::before {
+    width: 5px;
+    height: 5px;
+    content: "";
+    background: #b6c4bd;
+    border-radius: 50%;
+  }
+
+  &.is-planning,
+  &.is-retrieving {
+    color: #3478b8;
+
+    &::before {
+      background: #4e9ae0;
+      box-shadow: 0 0 0 0 rgba(78, 154, 224, .35);
+      animation: asyncMonitorPulseBlue 1.5s ease-out infinite;
+    }
+  }
+
+  &.is-ready {
+    color: #238d54;
+
+    &::before {
+      background: #2ecc71;
+    }
+  }
+
+  &.is-failed {
+    color: #d84e44;
+
+    &::before {
+      background: #d84e44;
+    }
+  }
 }
 
 .async-monitor-stop {
@@ -2844,6 +3122,52 @@ export default {
   &:focus {
     color: #b7352c;
   }
+}
+
+@keyframes asyncMonitorPulse {
+  0% { box-shadow: 0 0 0 0 rgba(46, 204, 113, .38); }
+  70% { box-shadow: 0 0 0 8px rgba(46, 204, 113, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(46, 204, 113, 0); }
+}
+
+@keyframes asyncMonitorPulseBlue {
+  0% { box-shadow: 0 0 0 0 rgba(78, 154, 224, .38); }
+  70% { box-shadow: 0 0 0 7px rgba(78, 154, 224, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(78, 154, 224, 0); }
+}
+
+@keyframes asyncMonitorSoftBlink {
+  50% { opacity: .58; }
+}
+
+@keyframes asyncMonitorScan {
+  from { background-position: 120% 0; }
+  to { background-position: -120% 0; }
+}
+
+@keyframes asyncMonitorIconPulse {
+  0%, 100% { transform: scale(1); opacity: .9; }
+  50% { transform: scale(1.12); opacity: 1; }
+}
+
+@keyframes asyncMonitorStatIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes asyncMonitorSectionIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes asyncMonitorRowIn {
+  from { opacity: 0; transform: translateX(-5px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes asyncMonitorLeaseShine {
+  0%, 35% { transform: translateX(-100%); }
+  75%, 100% { transform: translateX(220%); }
 }
 
 @media (max-width: 1200px) {

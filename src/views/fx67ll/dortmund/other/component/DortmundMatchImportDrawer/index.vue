@@ -13,9 +13,20 @@
       @select-all="selectAllValid" @clear-selection="clearSelection" @import="submitImport"
       @download-template="downloadTemplate" @show-prompt="handleShowPromptFallback" @show-format="formatVisible = true"
       @closed="resetDrawer">
+      <template slot="template-action">
+        <dortmund-prompt-type-menu title="选择模板类型" subtitle="模板下载独立选择范围，不会切换当前导入模式"
+          tip="比赛记录模板用于新增比赛；比赛结果模板只补录既有比赛的赛果与倍率。" button-label="下载 JSON 模板" button-icon="el-icon-download"
+          button-type="primary" :options="promptTypeOptions" :disabled="importing" @select="handleTemplateActionType" />
+      </template>
       <template slot="prompt-action">
-        <dortmund-prompt-type-menu title="选择比赛采集模式" subtitle="先确定导入类型，再生成对应的 AI 提示词" tip="类型会同步切换模板、字段说明、预览列与提交接口。"
-          :options="promptTypeOptions" :disabled="importing" @select="handlePromptCollectionType" />
+        <dortmund-prompt-type-menu title="选择提示词采集模式" subtitle="仅决定本次生成的 AI 提示词，不会切换当前导入模式"
+          tip="比赛结果提示词需要先选择比赛，系统会自动注入平台比赛编码。" :options="promptTypeOptions" :disabled="importing"
+          @select="handlePromptCollectionType" />
+      </template>
+      <template slot="format-action">
+        <dortmund-prompt-type-menu title="选择字段说明类型" subtitle="字段说明独立选择范围，不会切换当前导入模式"
+          tip="新增比赛与比赛结果使用不同的标准字段，请按本次整理目标查看。" button-label="字段格式说明" button-icon="el-icon-tickets" button-type="warning"
+          :options="promptTypeOptions" :disabled="importing" @select="handleFormatActionType" />
       </template>
       <template slot="preview">
         <div v-if="backendValidated" class="match-import-backend-result"
@@ -133,12 +144,12 @@
       </template>
     </dortmund-json-import-shell>
 
-    <dortmund-import-auxiliary-drawer :visible.sync="promptVisible" :title="modeMeta.promptTitle"
-      :subtitle="isResultMode ? '已按所选比赛自动注入平台编码' : '面向未来一周的赛事采集范围'" icon="el-icon-s-promotion" size="900px"
+    <dortmund-import-auxiliary-drawer :visible.sync="promptVisible" :title="promptActionMeta.promptTitle"
+      :subtitle="promptIsResultMode ? '已按所选比赛自动注入平台编码' : '面向未来一周的赛事采集范围'" icon="el-icon-s-promotion" size="900px"
       footer-tip="提示词只负责整理标准 JSON；导入前仍需完成解析、勾选和服务端整批校验。">
       <div class="json-import-dialog-intro">
         <span class="json-import-dialog-intro-mark"><i class="el-icon-s-promotion"></i></span>
-        <p>{{ modeMeta.promptIntro }}</p>
+        <p>{{ promptActionMeta.promptIntro }}</p>
       </div>
       <div class="match-prompt-scope">
         <span class="match-prompt-scope-label"><i class="el-icon-aim"></i>采集范围</span>
@@ -151,13 +162,13 @@
       </template>
     </dortmund-import-auxiliary-drawer>
 
-    <dortmund-import-auxiliary-drawer :visible.sync="formatVisible" :title="modeMeta.formatTitle"
+    <dortmund-import-auxiliary-drawer :visible.sync="formatVisible" :title="formatActionMeta.formatTitle"
       subtitle="标准字段、必填状态与填写约束" icon="el-icon-tickets" size="980px">
       <div class="json-import-dialog-intro">
         <span class="json-import-dialog-intro-mark"><i class="el-icon-document"></i></span>
-        <p>{{ modeMeta.formatIntro }}</p>
+        <p>{{ formatActionMeta.formatIntro }}</p>
       </div>
-      <el-table :data="fieldDescriptions" size="mini" border max-height="420" class="json-import-field-table">
+      <el-table :data="formatFieldDescriptions" size="mini" border max-height="420" class="json-import-field-table">
         <el-table-column prop="key" label="字段" width="160" />
         <el-table-column prop="label" label="业务名称" width="130" />
         <el-table-column label="必填" width="70" align="center">
@@ -342,6 +353,9 @@ export default {
       },
       promptVisible: false,
       formatVisible: false,
+      // 模板、提示词和字段说明各自保留动作类型，避免点击一个按钮时悄悄切换导入模式。
+      promptActionType: "match",
+      formatActionType: "match",
       aiPrompt: "",
       promptTypeOptions: [
         {
@@ -463,12 +477,22 @@ export default {
         templateName: "dortmund-match-import-template.json",
       };
     },
-    fieldDescriptions() {
-      return this.isResultMode ? DORTMUND_MATCH_RESULT_IMPORT_FIELDS : DORTMUND_MATCH_IMPORT_FIELDS;
+    promptIsResultMode() {
+      return this.promptActionType === "result";
+    },
+    promptActionMeta() {
+      return this.resolveAuxiliaryMeta(this.promptActionType);
+    },
+    formatActionMeta() {
+      return this.resolveAuxiliaryMeta(this.formatActionType);
+    },
+    formatFieldDescriptions() {
+      return this.formatActionType === "result"
+        ? DORTMUND_MATCH_RESULT_IMPORT_FIELDS : DORTMUND_MATCH_IMPORT_FIELDS;
     },
     promptScopeSummary() {
       const matches = this.selectedPromptMatches.filter((match) => match && match.matchCode);
-      if (this.isResultMode) {
+      if (this.promptIsResultMode) {
         if (!matches.length) return "尚未选择待补录的比赛，提示词不会在缺少平台编码时生成。";
         return `${matches.length} 场比赛 · ${matches.map((match) => match.matchCode).join(",")}`;
       }
@@ -476,16 +500,47 @@ export default {
     },
   },
   methods: {
-    // 提示词类型在导入面板内选择；比赛结果必须先选比赛，避免手工填写或猜测平台编码。
+    // 三个顶部快捷动作共用类型选择组件，但动作范围互相独立，不隐式改写当前导入模式。
+    resolveAuxiliaryMeta(type) {
+      if (type === "result") {
+        return {
+          promptTitle: "AI 赛果与倍率补录提示词",
+          promptIntro: "平台比赛编码已由系统选择器注入，第三方 AI 只可按清单整理，不得要求手工输入、替换或扩展比赛。",
+          formatTitle: "比赛结果 JSON 字段格式说明",
+          formatIntro: '字段名保持英文 camelCase，顶层 type 固定为 "matchResult"。matchCode 必填；matchResult、multiplierResult 和 multipliers 至少提供一项。',
+          templateName: "dortmund-match-result-import-template.json",
+        };
+      }
+      return {
+        promptTitle: "AI 比赛与倍率采集提示词",
+        promptIntro: "将下方提示词完整交给具备公开赛事资料检索能力的第三方 AI。它只负责整理标准 JSON，导入校验仍在系统内完成。",
+        formatTitle: "比赛 JSON 字段格式说明",
+        formatIntro: '字段名保持英文 camelCase，顶层 type 固定为 "match"。主队与客队必须各自提供编码或名称，比赛开球时间使用北京时间；赛季由后端统一采用排序首个可用赛季。',
+        templateName: "dortmund-match-import-template.json",
+      };
+    },
+    handleTemplateActionType(type) {
+      if (this.importing) return;
+      const content = type === "result"
+        ? buildDortmundMatchResultImportTemplate()
+        : buildDortmundMatchImportTemplate();
+      const blob = new Blob([content], { type: "application/json;charset=utf-8" });
+      this.$download.saveAs(blob, this.resolveAuxiliaryMeta(type).templateName);
+    },
+    handleFormatActionType(type) {
+      if (this.importing) return;
+      this.formatActionType = type === "result" ? "result" : "match";
+      this.formatVisible = true;
+    },
+    // 提示词类型只作用于本次提示词；比赛结果必须先选比赛，避免手工填写或猜测平台编码。
     handlePromptCollectionType(type) {
       if (this.importing) return;
+      this.promptActionType = type === "result" ? "result" : "match";
       if (type === "result") {
-        this.importType = "result";
         this.selectedPromptMatches = [];
         this.matchSelectorVisible = true;
         return;
       }
-      this.importType = "match";
       this.aiPrompt = buildDortmundMatchImportPrompt();
       this.promptVisible = true;
     },
@@ -527,6 +582,7 @@ export default {
       const validMatches = this.resolveResultPromptMatches(selected);
       this.matchSelectorVisible = false;
       if (!validMatches.length) return;
+      this.promptActionType = "result";
       this.selectedPromptMatches = validMatches;
       this.aiPrompt = this.buildResultImportPrompt(validMatches);
       this.promptVisible = true;
@@ -1245,6 +1301,8 @@ export default {
       this.matchSelectorVisible = false;
       this.promptVisible = false;
       this.formatVisible = false;
+      this.promptActionType = "match";
+      this.formatActionType = "match";
       this.aiPrompt = "";
       this.rawJson = "";
       this.fileName = "";

@@ -42,6 +42,9 @@
       </section>
     </dortmund-detail-card>
 
+    <dortmund-odds-statistics-panel :rows="detailModel.oddsStatistics || []" show-combination title="方案倍率选择统计"
+      subtitle=" SQL 聚合所有关联回报组合中的逐场倍率选择与赛果，不新增统计字段" />
+
     <dortmund-detail-card title="关联比赛" icon="el-icon-football" tone="green"
       :subtitle="`共 ${(detailModel.matches || []).length} 场`">
       <dortmund-plan-linked-matches-table :matches="detailModel.matches || []" :level="1"
@@ -97,6 +100,8 @@ import DortmundReturnCombinationDetailDrawer from "@/views/fx67ll/dortmund/other
 import DortmundVerificationStatusTag
   from "@/views/fx67ll/dortmund/other/component/DortmundVerificationStatusTag/index";
 import DortmundActionButton from "@/views/fx67ll/dortmund/other/component/DortmundActionButton/index";
+import DortmundOddsStatisticsPanel
+  from "@/views/fx67ll/dortmund/other/component/DortmundOddsStatisticsPanel/index";
 import { getCombination, verifyCombination } from "@/api/fx67ll/dortmund/returnCombination";
 import { formatMoneyDisplay } from "@/utils/fx67ll/utils";
 import { formatAuditActor } from "@/views/fx67ll/dortmund/other/utils/audit";
@@ -111,6 +116,7 @@ export default {
     DortmundReturnCombinationDetailDrawer,
     DortmundVerificationStatusTag,
     DortmundActionButton,
+    DortmundOddsStatisticsPanel,
   },
   data() {
     return {

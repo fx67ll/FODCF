@@ -25,10 +25,10 @@
       <p class="prompt-type-tip"><i class="el-icon-info"></i>{{ tip }}</p>
     </div>
 
-    <el-button slot="reference" size="mini" class="prompt-type-trigger" type="success" plain icon="el-icon-view"
+    <el-button slot="reference" size="mini" class="prompt-type-trigger" :type="buttonType" plain :icon="buttonIcon"
       :class="{ 'is-open': visible }" :disabled="disabled" aria-haspopup="true">
       <span class="prompt-type-trigger-label">
-        查看 AI 采集提示词
+        {{ buttonLabel }}
         <i class="el-icon-arrow-down prompt-type-trigger-arrow"></i>
       </span>
     </el-button>
@@ -58,6 +58,18 @@ export default {
     disabled: {
       type: Boolean,
       default: false,
+    },
+    buttonLabel: {
+      type: String,
+      default: "查看 AI 采集提示词",
+    },
+    buttonIcon: {
+      type: String,
+      default: "el-icon-view",
+    },
+    buttonType: {
+      type: String,
+      default: "success",
     },
   },
   data() {

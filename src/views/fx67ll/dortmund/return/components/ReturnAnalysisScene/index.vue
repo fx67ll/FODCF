@@ -2,7 +2,13 @@
   <div class="app-container dortmund-secondary-page return-analysis-page">
     <div class="analysis-hero">
       <div class="analysis-hero-left">
-        <div class="analysis-hero-icon"><i class="el-icon-magic-stick"></i></div>
+        <button type="button" class="analysis-hero-icon"
+          :class="{ 'is-active': showOngoingPanel, 'has-ongoing': ongoingTotal > 0 }"
+          :aria-expanded="showOngoingPanel ? 'true' : 'false'" aria-controls="ongoing-analysis-panel"
+          title="点击立即刷新批次状态，并展开或收起批次提醒" @click="toggleOngoingPanel">
+          <i class="el-icon-magic-stick"></i>
+          <span class="analysis-hero-icon-ping" aria-hidden="true"></span>
+        </button>
         <div>
           <h2>发起回报组合分析</h2>
           <p>可选择自动AI异步分析或人工AI任务处理；人工任务导出后等待第三方标准结果回填</p>
@@ -12,6 +18,69 @@
         返回回报组合历史
       </el-button>
     </div>
+
+    <transition name="ongoing-panel" @enter="enterOngoingPanel" @after-enter="afterEnterOngoingPanel"
+      @enter-cancelled="afterEnterOngoingPanel" @leave="leaveOngoingPanel"
+      @after-leave="afterLeaveOngoingPanel" @leave-cancelled="afterLeaveOngoingPanel">
+      <section v-if="showOngoingPanel" id="ongoing-analysis-panel" class="analysis-card ongoing-analysis-card"
+        aria-live="polite">
+      <div class="ongoing-analysis-head">
+        <div class="ongoing-analysis-title">
+          <span class="ongoing-alert-icon" aria-hidden="true">
+            <i class="el-icon-bell"></i>
+            <span class="ongoing-alert-wave"></span>
+          </span>
+          <div class="ongoing-title-copy">
+            <span class="ongoing-title-kicker"><span class="ongoing-live-dot"></span>批次运行提醒</span>
+            <strong>
+              还有
+              <transition name="ongoing-count-pop" mode="out-in">
+                <b :key="ongoingAttentionVersion" class="ongoing-count-number">{{ ongoingTotal }}</b>
+              </transition>
+              个批次正在处理
+            </strong>
+            <p>后台按顺序排队执行。若已提交相同条件，请先查看批次结果，避免重复提交。</p>
+          </div>
+        </div>
+        <div class="ongoing-analysis-actions">
+          <button type="button" class="ongoing-refresh" :class="{ 'is-loading': ongoingLoading }"
+            @click="refreshOngoingTasks()">
+            <i class="el-icon-refresh"></i>
+            刷新
+          </button>
+          <button type="button" class="ongoing-history" @click="backToHistory">
+            <i class="el-icon-tickets"></i>
+            历史记录
+          </button>
+        </div>
+      </div>
+      <div class="ongoing-analysis-grid">
+        <article v-for="(task, index) in visibleOngoingTasks" :key="task.generationId" class="ongoing-task-card"
+          :class="{ 'is-current': String(task.generationId) === String(generationId) }"
+          :style="{ animationDelay: `${index * 70}ms` }">
+          <span class="ongoing-task-status" aria-hidden="true"><i></i></span>
+          <div class="ongoing-task-main">
+            <strong>{{ task.generationCode || `批次 #${task.generationId}` }}</strong>
+            <p>{{ formatGenerationMode(task.generationMode) }} · {{ formatEvidenceStatus(task.aiEvidenceStatus) }}</p>
+            <div class="ongoing-task-meta">
+              <span><i class="el-icon-time"></i>{{ formatOngoingTime(task.startedTime || task.createTime) }}</span>
+              <span><i class="el-icon-refresh"></i>{{ formatOngoingAttempt(task) }}</span>
+            </div>
+          </div>
+          <button type="button" class="ongoing-task-view" @click="viewOngoingTask(task)">查看</button>
+        </article>
+      </div>
+      <div class="ongoing-analysis-foot">
+        <p v-if="ongoingTotal > visibleOngoingTasks.length" class="ongoing-analysis-more">
+          另有 {{ ongoingTotal - visibleOngoingTasks.length }} 个批次正在执行或排队，可到历史记录中查看。
+        </p>
+        <p class="ongoing-analysis-tip">
+          <i class="el-icon-time"></i>
+          每 10 秒自动刷新，离开页面不会中断批次。
+        </p>
+      </div>
+      </section>
+    </transition>
 
     <div class="analysis-main">
       <div class="analysis-card generate-card">
@@ -53,6 +122,45 @@
               <i class="el-icon-info"></i>
               <span>分析路径只决定本次提交去向，不写入批次或数据库字段；下方主观/AI 模式仍决定权重与检索策略。</span>
             </div>
+
+            <transition name="cross-verify">
+              <div v-if="analysisPath === 'internal'" class="cross-verify-panel"
+                :class="{ 'is-active': generateForm.crossVerificationEnabled, 'is-unavailable': !crossVerificationCapability.available }">
+                <div class="cross-verify-head">
+                  <span class="cross-verify-mark"><i class="el-icon-connection"></i></span>
+                  <div class="cross-verify-copy">
+                    <strong>多模型交叉复核</strong>
+                    <small>同一批次由多个模型分别规划证据并独立分析，再统一经过后端校验与去重。</small>
+                  </div>
+                  <el-switch v-model="generateForm.crossVerificationEnabled" active-color="#2ecc71"
+                    inactive-color="#bfd2c6"
+                    :disabled="submitting || manualSubmitting || !crossVerificationCapability.available" />
+                </div>
+                <div class="cross-verify-body">
+                  <span class="cross-verify-limit">
+                    <i class="el-icon-cpu"></i>
+                    已配置 {{ crossVerificationCapability.configuredModels || 0 }} 种模型
+                  </span>
+                  <label v-if="generateForm.crossVerificationEnabled" class="cross-verify-count">
+                    <span>参与模型数</span>
+                    <el-input-number v-model="generateForm.verificationModelCount" size="mini" controls-position="right"
+                      :min="crossVerificationCapability.minModels || 2"
+                      :max="crossVerificationCapability.maxModels || 3"
+                      :disabled="submitting || manualSubmitting" />
+                    <small>2–{{ crossVerificationCapability.maxModels || 3 }} 种，数量越多耗时越长</small>
+                  </label>
+                  <span v-else class="cross-verify-idle">关闭时使用主模型，行为与现有批次一致</span>
+                </div>
+                <div v-if="!crossVerificationCapability.available" class="cross-verify-unavailable">
+                  <i class="el-icon-warning-outline"></i>
+                  后端尚未配置至少两种可用模型，补充模型池配置后即可开启交叉复核。
+                </div>
+                <div v-else-if="generateForm.crossVerificationEnabled" class="cross-verify-hint">
+                  <i class="el-icon-circle-check"></i>
+                  采用确定性模型顺序，不做随机分配；任一模型失败时整批失败，避免交叉复核结果失真。
+                </div>
+              </div>
+            </transition>
           </section>
 
           <section class="generate-section">
@@ -293,8 +401,8 @@
                 <div class="generate-actions">
                   <el-button type="success" class="generate-btn"
                     :class="{ 'manual-generate-btn': analysisPath === 'manual' }" :icon="analysisPathIcon"
-                    :loading="submitting || manualSubmitting || generationProcessing"
-                    :disabled="submitting || manualSubmitting || generationProcessing || !!supplementaryObjectiveConflict"
+                    :loading="submitting || manualSubmitting"
+                    :disabled="submitting || manualSubmitting || !!supplementaryObjectiveConflict"
                     @click="handleSelectedPathSubmit" v-hasPermi="['dortmund:return:generate']">
                     {{ selectedSubmitText }}
                   </el-button>
@@ -468,9 +576,11 @@ import {
   createManualTask,
   generateReturnCombination,
   getCombination,
+  getCrossVerificationCapability,
   getGeneration,
   getReturnBusinessObjectives,
   rejectCombination,
+  listGeneration,
 } from "@/api/fx67ll/dortmund/returnCombination";
 import DortmundMatchSelectorModal from "@/views/fx67ll/dortmund/other/component/DortmundMatchSelectorModal/index";
 import DortmundDetailDrawer from "@/views/fx67ll/dortmund/other/component/DortmundDetailDrawer/index";
@@ -577,6 +687,13 @@ export default {
     return {
       submitting: false,
       manualSubmitting: false,
+      ongoingTasks: [],
+      ongoingTotal: 0,
+      ongoingAttentionVersion: 0,
+      ongoingPanelManuallyHidden: false,
+      ongoingLoading: false,
+      ongoingRequestPromise: null,
+      ongoingTimer: null,
       // 分析路径仅用于前端分流提交动作，不进入 generateForm、请求体或批次快照。
       analysisPath: DORTMUND_DEFAULT_ANALYSIS_PATH,
       predefinedBusinessObjectives: [...DORTMUND_PREDEFINED_BUSINESS_OBJECTIVES],
@@ -589,6 +706,8 @@ export default {
         targetAmount: null,
         matchIds: [],
         supplementaryObjectives: [""],
+        crossVerificationEnabled: false,
+        verificationModelCount: 2,
       },
       selectedMatches: [],
       preferenceOptions: DORTMUND_PREFERENCE_OPTIONS,
@@ -596,6 +715,12 @@ export default {
       maxAnalysisMatches: DORTMUND_RETURN_CONFIG.maxAnalysisMatches,
       matchSelectionWindowDays: DORTMUND_RETURN_CONFIG.matchSelectionWindowDays,
       maxBusinessAmount: DORTMUND_RETURN_CONFIG.maxBusinessAmount,
+      crossVerificationCapability: {
+        available: false,
+        minModels: 2,
+        maxModels: 3,
+        configuredModels: 0,
+      },
       objectiveLimits: DORTMUND_OBJECTIVE_LIMITS,
       matchSelectorVisible: false,
       availableMatchCount: 0,
@@ -666,7 +791,6 @@ export default {
       return this.analysisPath === "manual" ? "el-icon-document-add" : "el-icon-cpu";
     },
     selectedSubmitText() {
-      if (this.generationProcessing) return "后台分析中，可继续等待或离开页面";
       if (this.submitting) return "正在提交内部系统分析";
       if (this.manualSubmitting) return "正在创建人工任务";
       return this.analysisPath === "manual" ? "创建并导出人工AI任务" : "提交内部系统分析";
@@ -769,10 +893,18 @@ export default {
       }
       return "批次已受理，后台worker正在执行；前端超时不会中断后端任务。";
     },
+    visibleOngoingTasks() {
+      return this.ongoingTasks.slice(0, 3);
+    },
+    showOngoingPanel() {
+      return this.ongoingTotal > 0 && !this.ongoingPanelManuallyHidden;
+    },
   },
   created() {
     this.loadPredefinedBusinessObjectives();
+    this.loadCrossVerificationCapability();
     this.loadMatchOptions();
+    this.startOngoingPolling();
     const routeGenerationId = this.parseGenerationId(this.$route && this.$route.query
       ? this.$route.query.generationId
       : null);
@@ -784,6 +916,14 @@ export default {
   },
   beforeDestroy() {
     this.stopPolling();
+    this.stopOngoingPolling();
+  },
+  activated() {
+    // 页面被 keep-alive 缓存时，回到标签页立即刷新运行中任务并恢复定时轮询。
+    this.startOngoingPolling();
+  },
+  deactivated() {
+    this.stopOngoingPolling();
   },
   methods: {
     /**
@@ -802,6 +942,190 @@ export default {
         }
       }).catch(() => {
         this.predefinedBusinessObjectives = [...DORTMUND_PREDEFINED_BUSINESS_OBJECTIVES];
+      });
+    },
+    // 能力上限由后端模型池决定；接口不可用时保持关闭，避免提交后才暴露不支持。
+    loadCrossVerificationCapability() {
+      return getCrossVerificationCapability().then((response) => {
+        const capability = (response && response.data) || {};
+        this.crossVerificationCapability = {
+          available: Boolean(capability.available),
+          minModels: Number(capability.minModels) || 2,
+          maxModels: Number(capability.maxModels) || 3,
+          configuredModels: Number(capability.configuredModels) || 1,
+        };
+        if (!this.crossVerificationCapability.available) {
+          this.generateForm.crossVerificationEnabled = false;
+        }
+        this.generateForm.verificationModelCount = Math.min(
+          Math.max(this.generateForm.verificationModelCount, this.crossVerificationCapability.minModels),
+          this.crossVerificationCapability.maxModels);
+      }).catch(() => {
+        this.crossVerificationCapability = {
+          available: false,
+          minModels: 2,
+          maxModels: 3,
+          configuredModels: 0,
+        };
+        this.generateForm.crossVerificationEnabled = false;
+      });
+    },
+    // 创建页展示当前数据范围内尚未完成的自动分析批次；后台按提交顺序排队执行，计数包含执行中与等待中的任务。
+    refreshOngoingTasks(manualRefresh = false) {
+      if (this.ongoingLoading) {
+        return this.ongoingRequestPromise || Promise.resolve();
+      }
+      this.ongoingLoading = true;
+      const request = listGeneration({ pageNum: 1, pageSize: 8, generationStatus: "0", resultSource: "A" }).then((response) => {
+        const payload = response && response.data && Array.isArray(response.data.rows) ? response.data : response;
+        const rows = (payload && payload.rows) || [];
+        const nextTasks = rows.filter((task) => String((task && task.resultSource) || "A") === "A"
+          && String(task && task.generationStatus) === "0");
+        const total = Number(payload && payload.total);
+        const nextTotal = Number.isFinite(total) && total >= 0 ? total : nextTasks.length;
+        if (nextTotal !== this.ongoingTotal) {
+          this.ongoingAttentionVersion += 1;
+        }
+        this.ongoingTasks = nextTasks;
+        this.ongoingTotal = nextTotal;
+        return true;
+      }).catch(() => {
+        // 轮询失败保留上一次快照，不打断创建表单。
+        if (manualRefresh) {
+          this.$modal.msgWarning("批次状态刷新失败，请稍后重试");
+        }
+        return false;
+      }).finally(() => {
+        this.ongoingLoading = false;
+        this.ongoingRequestPromise = null;
+      });
+      this.ongoingRequestPromise = request;
+      return request;
+    },
+    // 标题左侧图标兼具备用刷新入口：面板可见时收起，隐藏时立即查询并按实际结果显示。
+    toggleOngoingPanel() {
+      if (this.showOngoingPanel) {
+        this.ongoingPanelManuallyHidden = true;
+        this.refreshOngoingTasks(true);
+        return;
+      }
+      this.ongoingPanelManuallyHidden = false;
+      this.refreshOngoingTasks(true).then((refreshed) => {
+        if (refreshed && !this.ongoingTotal) {
+          this.$modal.msgWarning("已刷新，当前没有正在处理的批次");
+        }
+      });
+    },
+    enterOngoingPanel(element) {
+      if (this.prefersReducedMotion()) {
+        return;
+      }
+      const computedStyle = window.getComputedStyle(element);
+      const paddingTop = computedStyle.paddingTop;
+      const paddingBottom = computedStyle.paddingBottom;
+      const marginBottom = computedStyle.marginBottom;
+      const targetHeight = element.scrollHeight + 2;
+      element.style.overflow = "hidden";
+      element.style.maxHeight = "0px";
+      element.style.paddingTop = "0px";
+      element.style.paddingBottom = "0px";
+      element.style.marginBottom = "0px";
+      element.style.opacity = "0";
+      element.style.transform = "translateY(-12px) scale(.985)";
+      element.style.willChange = "max-height, opacity, transform, margin-bottom";
+      void element.offsetHeight;
+      element.style.transition = "max-height .4s cubic-bezier(.22, .75, .25, 1), "
+        + "opacity .28s ease, transform .4s cubic-bezier(.22, .75, .25, 1), "
+        + "margin-bottom .4s ease, padding-top .4s ease, padding-bottom .4s ease";
+      window.requestAnimationFrame(() => {
+        element.style.maxHeight = `${targetHeight}px`;
+        element.style.paddingTop = paddingTop;
+        element.style.paddingBottom = paddingBottom;
+        element.style.marginBottom = marginBottom;
+        element.style.opacity = "1";
+        element.style.transform = "translateY(0) scale(1)";
+      });
+    },
+    afterEnterOngoingPanel(element) {
+      this.clearOngoingPanelTransitionStyles(element);
+    },
+    leaveOngoingPanel(element) {
+      if (this.prefersReducedMotion()) {
+        return;
+      }
+      const startHeight = element.scrollHeight + 2;
+      element.style.overflow = "hidden";
+      element.style.maxHeight = `${startHeight}px`;
+      element.style.willChange = "max-height, opacity, transform, margin-bottom, padding-top, padding-bottom";
+      element.style.opacity = "1";
+      element.style.transform = "translateY(0) scale(1)";
+      void element.offsetHeight;
+      element.style.transition = "max-height .34s cubic-bezier(.4, 0, .2, 1), "
+        + "opacity .24s ease, transform .34s cubic-bezier(.4, 0, .2, 1), "
+        + "margin-bottom .34s ease, padding-top .34s ease, padding-bottom .34s ease";
+      window.requestAnimationFrame(() => {
+        element.style.maxHeight = "0px";
+        element.style.paddingTop = "0px";
+        element.style.paddingBottom = "0px";
+        element.style.marginBottom = "0px";
+        element.style.opacity = "0";
+        element.style.transform = "translateY(-10px) scale(.985)";
+      });
+    },
+    afterLeaveOngoingPanel(element) {
+      this.clearOngoingPanelTransitionStyles(element);
+    },
+    clearOngoingPanelTransitionStyles(element) {
+      if (!element) {
+        return;
+      }
+      ["max-height", "overflow", "padding-top", "padding-bottom", "margin-bottom",
+        "opacity", "transform", "transition", "will-change"].forEach((property) => {
+        element.style.removeProperty(property);
+      });
+    },
+    prefersReducedMotion() {
+      return typeof window !== "undefined" && typeof window.matchMedia === "function"
+        && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    },
+    startOngoingPolling() {
+      this.refreshOngoingTasks();
+      this.stopOngoingPolling();
+      this.ongoingTimer = setInterval(() => {
+        if (!document.hidden) {
+          this.refreshOngoingTasks();
+        }
+      }, 10000);
+    },
+    stopOngoingPolling() {
+      if (this.ongoingTimer) {
+        clearInterval(this.ongoingTimer);
+        this.ongoingTimer = null;
+      }
+    },
+    formatOngoingTime(value) {
+      return this.parseTime(value, "{m}-{d} {h}:{i}:{s}") || "刚刚受理";
+    },
+    formatOngoingAttempt(task) {
+      const attempt = Number(task && task.attemptCount) || 0;
+      const maximum = Number(task && task.maxAttempts) || 0;
+      return maximum ? `第 ${attempt}/${maximum} 次` : `第 ${attempt} 次`;
+    },
+    viewOngoingTask(task) {
+      if (!task || !task.generationId) return;
+      this.startPolling(task.generationId, {
+        generationStatus: task.generationStatus || "0",
+        resultSource: task.resultSource || "A",
+        generationCode: task.generationCode || "",
+        generationMode: task.generationMode || this.generateForm.generationMode,
+        inputAmount: task.inputAmount,
+        targetAmount: task.targetAmount,
+      });
+      this.$nextTick(() => {
+        const target = this.$el && this.$el.querySelector(".candidates-card");
+        if (target && typeof target.scrollIntoView === "function") {
+          target.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
       });
     },
     formatMoneyDisplay(value) {
@@ -963,6 +1287,9 @@ export default {
         targetAmount: this.generateForm.targetAmount,
         matchIds: [...this.generateForm.matchIds].sort((left, right) => left - right),
         supplementaryObjectives: normalizeSupplementaryObjectives(this.generateForm.supplementaryObjectives),
+        crossVerificationEnabled: this.analysisPath === "internal" && this.generateForm.crossVerificationEnabled,
+        verificationModelCount: this.analysisPath === "internal" && this.generateForm.crossVerificationEnabled
+          ? this.generateForm.verificationModelCount : 1,
       });
     },
     buildGeneratePayload(workflow) {
@@ -975,6 +1302,9 @@ export default {
         targetAmount: this.generateForm.targetAmount,
         matchIds: [...this.generateForm.matchIds],
         supplementaryObjectives: normalizeSupplementaryObjectives(this.generateForm.supplementaryObjectives),
+        crossVerificationEnabled: this.analysisPath === "internal" && this.generateForm.crossVerificationEnabled,
+        verificationModelCount: this.analysisPath === "internal" && this.generateForm.crossVerificationEnabled
+          ? this.generateForm.verificationModelCount : 1,
         clientRequestId: this.getClientRequestId(workflow),
       };
     },
@@ -1002,10 +1332,6 @@ export default {
       if (this.submitting || this.manualSubmitting) {
         return;
       }
-      if (this.generationProcessing) {
-        this.$modal.msgWarning("已有批次正在后台处理，请等待完成或返回历史列表。");
-        return;
-      }
       if (this.supplementaryObjectiveConflict) {
         this.$modal.msgWarning(this.supplementaryObjectiveConflict);
         return;
@@ -1017,10 +1343,6 @@ export default {
       }
     },
     handleGenerate() {
-      if (this.generationProcessing) {
-        this.$modal.msgWarning("已有批次正在后台处理，请等待完成或返回历史列表。");
-        return;
-      }
       this.$refs.generateForm.validate((valid) => {
         if (!valid) return;
         if (!this.generateForm.matchIds.length) {
@@ -1044,6 +1366,8 @@ export default {
             inputAmount: generation.inputAmount,
             targetAmount: generation.targetAmount,
           });
+          this.ongoingPanelManuallyHidden = false;
+          this.refreshOngoingTasks();
         }).catch(() => {
           this.$modal.msgWarning("未确认批次是否受理；使用相同条件重试会复用同一幂等请求号");
         }).finally(() => {
@@ -1078,6 +1402,8 @@ export default {
             generatedCount: 0,
             generationRemark: "人工AI任务已创建，等待导入第三方AI标准化结果。",
           });
+          this.ongoingPanelManuallyHidden = false;
+          this.refreshOngoingTasks();
         }).catch(() => {
           this.$modal.msgWarning("人工任务创建结果未确认；使用相同条件重试会复用同一幂等请求号");
         }).finally(() => {
@@ -1309,16 +1635,63 @@ export default {
 }
 
 .analysis-hero-icon {
+  position: relative;
   display: grid;
+  flex: 0 0 44px;
   place-items: center;
   width: 44px;
   height: 44px;
+  padding: 0;
   margin-right: 12px;
   color: #fff;
+  cursor: pointer;
   background: linear-gradient(135deg, #2ecc71, #7fd8a7);
+  border: 0;
   border-radius: 14px;
   box-shadow: 0 8px 18px rgba(46, 204, 113, 0.25);
   animation: iconFloat 2.8s ease-in-out infinite;
+  transition: background .22s ease, box-shadow .22s ease, filter .22s ease;
+
+  &:hover {
+    background: linear-gradient(135deg, #24c568, #6bd39a);
+    box-shadow: 0 10px 24px rgba(46, 204, 113, .3), 0 0 0 5px rgba(46, 204, 113, .09);
+    filter: saturate(1.05);
+  }
+
+  &:active {
+    filter: brightness(.96);
+  }
+
+  &:focus-visible {
+    outline: 3px solid rgba(46, 204, 113, .34);
+    outline-offset: 3px;
+  }
+
+  &.is-active {
+    background: linear-gradient(135deg, #25c96a, #65d297);
+    box-shadow: 0 9px 22px rgba(46, 204, 113, .3), 0 0 0 4px rgba(46, 204, 113, .1);
+  }
+}
+
+.analysis-hero-icon-ping {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  pointer-events: none;
+  background: #d9ffe8;
+  border: 1px solid rgba(17, 105, 57, .42);
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(.45);
+  transition: opacity .2s ease, transform .2s ease;
+}
+
+.analysis-hero-icon.has-ongoing .analysis-hero-icon-ping {
+  opacity: 1;
+  transform: scale(1);
+  animation: heroStatusPing 2.4s ease-out infinite;
 }
 
 .analysis-hero h2 {
@@ -1695,6 +2068,130 @@ export default {
   }
 }
 
+.cross-verify-panel {
+  padding: 13px;
+  margin-top: 11px;
+  background: linear-gradient(135deg, #fbfefc 0%, #f3fbf7 100%);
+  border: 1px solid #dcece3;
+  border-radius: 12px;
+  transition: border-color .22s ease, box-shadow .22s ease, background .22s ease;
+
+  &.is-active {
+    background: linear-gradient(135deg, #f5fdf8 0%, #eaf9f0 100%);
+    border-color: #9cddb6;
+    box-shadow: 0 8px 20px rgba(46, 204, 113, .1);
+  }
+
+  &.is-unavailable {
+    background: #fbfbfa;
+    border-color: #e8e5dc;
+  }
+}
+
+.cross-verify-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.cross-verify-mark {
+  display: grid;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  color: #fff;
+  background: linear-gradient(135deg, #2ecc71, #5fc98a);
+  border-radius: 9px;
+  box-shadow: 0 5px 12px rgba(46, 204, 113, .2);
+  place-items: center;
+}
+
+.cross-verify-copy {
+  flex: 1;
+  min-width: 0;
+
+  strong,
+  small {
+    display: block;
+  }
+
+  strong {
+    font-size: 13px;
+    color: #2f5140;
+  }
+
+  small {
+    margin-top: 3px;
+    font-size: 11px;
+    line-height: 1.5;
+    color: #84958c;
+  }
+}
+
+.cross-verify-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.cross-verify-limit,
+.cross-verify-idle {
+  font-size: 11px;
+  color: #688176;
+}
+
+.cross-verify-limit {
+  padding: 3px 8px;
+  background: #fff;
+  border: 1px solid #dcebe3;
+  border-radius: 999px;
+}
+
+.cross-verify-count {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 11px;
+  color: #587065;
+
+  small {
+    color: #8b9a92;
+  }
+}
+
+.cross-verify-unavailable,
+.cross-verify-hint {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  padding-top: 9px;
+  margin-top: 9px;
+  font-size: 11px;
+  line-height: 1.5;
+  border-top: 1px dashed #dfeae4;
+}
+
+.cross-verify-unavailable {
+  color: #8a7043;
+}
+
+.cross-verify-hint {
+  color: #397b59;
+}
+
+.cross-verify-enter-active,
+.cross-verify-leave-active {
+  transition: opacity .22s ease, transform .22s ease;
+}
+
+.cross-verify-enter,
+.cross-verify-leave-to {
+  opacity: 0;
+  transform: translateY(-5px);
+}
+
 .mode-cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1819,6 +2316,15 @@ export default {
 
 .odds-visibility-panel ::v-deep .el-switch {
   flex-shrink: 0;
+}
+
+.odds-visibility-panel ::v-deep .el-switch__label {
+  color: #83948b;
+}
+
+.odds-visibility-panel ::v-deep .el-switch__label.is-active {
+  font-weight: 600;
+  color: #1f9b56;
 }
 
 .preference-block {
@@ -2784,6 +3290,12 @@ export default {
   }
 }
 
+@keyframes heroStatusPing {
+  0% { box-shadow: 0 0 0 0 rgba(217, 255, 232, .62); }
+  70% { box-shadow: 0 0 0 7px rgba(217, 255, 232, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(217, 255, 232, 0); }
+}
+
 @keyframes scanPulse {
 
   0%,
@@ -2794,6 +3306,439 @@ export default {
   50% {
     box-shadow: 0 0 0 10px rgba(46, 204, 113, 0);
   }
+}
+
+/* ===== 批次运行提醒 ===== */
+.ongoing-analysis-card {
+  position: relative;
+  margin-bottom: 16px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 92% 4%, rgba(46, 204, 113, .16), transparent 30%),
+    radial-gradient(circle at 3% 96%, rgba(141, 220, 171, .15), transparent 27%),
+    linear-gradient(135deg, #fbfffc 0%, #f1fbf5 55%, #f9fffb 100%);
+  border-color: #cfe9da;
+  box-shadow: 0 12px 32px rgba(24, 98, 58, .07);
+  animation: ongoingPanelGlow 7s ease-in-out 1s infinite;
+  isolation: isolate;
+
+  &::before {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    width: 34%;
+    height: 3px;
+    content: "";
+    background: linear-gradient(90deg, transparent, #54d68a, #d4f8e1, transparent);
+    opacity: 0;
+    animation: ongoingScanLine 5.2s ease-in-out infinite;
+  }
+
+  &::after {
+    position: absolute;
+    top: -72px;
+    right: -42px;
+    width: 190px;
+    height: 190px;
+    pointer-events: none;
+    content: "";
+    border: 1px dashed rgba(46, 204, 113, .17);
+    border-radius: 50%;
+    animation: ongoingOrbit 20s linear infinite;
+  }
+
+  > * {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+.ongoing-analysis-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 14px;
+}
+
+.ongoing-analysis-title {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.ongoing-alert-icon {
+  position: relative;
+  display: grid;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  color: #fff;
+  background: linear-gradient(145deg, #39d67a, #16a65b);
+  border-radius: 14px;
+  box-shadow: 0 8px 20px rgba(46, 204, 113, .25), inset 0 1px 0 rgba(255, 255, 255, .3);
+  place-items: center;
+
+  i {
+    font-size: 20px;
+    animation: ongoingBellRing 5.2s ease-in-out infinite;
+  }
+}
+
+.ongoing-alert-wave {
+  position: absolute;
+  inset: -4px;
+  pointer-events: none;
+  border: 1px solid rgba(46, 204, 113, .4);
+  border-radius: 18px;
+  animation: ongoingAlertWave 2.8s ease-out infinite;
+}
+
+.ongoing-title-copy {
+  min-width: 0;
+
+  strong {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 5px;
+    align-items: baseline;
+    margin-top: 3px;
+    font-size: 16px;
+    line-height: 1.4;
+    color: #1f4532;
+  }
+
+  p {
+    margin: 5px 0 0;
+    font-size: 11px;
+    line-height: 1.6;
+    color: #71877b;
+  }
+}
+
+.ongoing-title-kicker {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: #438363;
+  letter-spacing: .12em;
+}
+
+.ongoing-live-dot {
+  width: 7px;
+  height: 7px;
+  background: #2ecc71;
+  border-radius: 50%;
+  box-shadow: 0 0 0 0 rgba(46, 204, 113, .35);
+  animation: ongoingLivePulse 1.7s ease-out infinite;
+}
+
+.ongoing-count-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 30px;
+  padding: 0 8px;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff;
+  background: linear-gradient(135deg, #2ecc71, #13a85b);
+  border-radius: 10px 10px 10px 3px;
+  box-shadow: 0 5px 14px rgba(46, 204, 113, .24);
+}
+
+.ongoing-count-pop-enter-active,
+.ongoing-count-pop-leave-active {
+  transition: opacity .24s ease, transform .24s cubic-bezier(.2, .85, .3, 1.4);
+}
+
+.ongoing-count-pop-enter,
+.ongoing-count-pop-leave-to {
+  opacity: 0;
+  transform: translateY(6px) scale(.72);
+}
+
+.ongoing-analysis-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+.ongoing-refresh,
+.ongoing-history {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 7px 11px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 9px;
+  transition: color .2s ease, background-color .2s ease, border-color .2s ease,
+    box-shadow .2s ease, transform .2s ease;
+
+  &:hover {
+    transform: translateY(-1px);
+  }
+}
+
+.ongoing-refresh {
+  color: #437d5c;
+  background: rgba(255, 255, 255, .82);
+  border: 1px solid #d5eade;
+
+  &:hover {
+    color: #1f9b56;
+    background: #fff;
+    box-shadow: 0 5px 14px rgba(46, 204, 113, .13);
+  }
+
+  &.is-loading i {
+    animation: ongoingRefreshSpin .8s linear infinite;
+  }
+}
+
+.ongoing-history {
+  color: #237e4d;
+  background: #e8f8ee;
+  border: 1px solid #cce9d8;
+
+  &:hover {
+    color: #fff;
+    background: #2ecc71;
+    border-color: #2ecc71;
+    box-shadow: 0 6px 16px rgba(46, 204, 113, .22);
+  }
+}
+
+.ongoing-analysis-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 9px;
+}
+
+.ongoing-task-card {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 11px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, .86);
+  border: 1px solid #dcece3;
+  border-radius: 11px;
+  box-shadow: 0 5px 16px rgba(33, 91, 56, .045);
+  animation: ongoingTaskIn .4s cubic-bezier(.22, .75, .25, 1) both;
+  transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+
+  &::after {
+    position: absolute;
+    top: -20%;
+    left: -38%;
+    width: 30%;
+    height: 140%;
+    pointer-events: none;
+    content: "";
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .72), transparent);
+    transform: skewX(-18deg);
+    animation: ongoingCardSheen 6.4s ease-in-out infinite;
+  }
+
+  &:hover {
+    border-color: #b4e2c5;
+    box-shadow: 0 9px 22px rgba(46, 204, 113, .13);
+    transform: translateY(-2px);
+  }
+
+  &.is-current {
+    border-color: #83d4a2;
+    box-shadow: 0 0 0 2px rgba(46, 204, 113, .1), 0 8px 20px rgba(46, 204, 113, .1);
+  }
+}
+
+.ongoing-task-status {
+  position: relative;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  background: conic-gradient(from 0deg, #2ecc71 0 68%, rgba(46, 204, 113, .14) 68% 100%);
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px rgba(46, 204, 113, .06);
+  animation: ongoingTaskSpin 2.7s linear infinite;
+
+  &::after {
+    position: absolute;
+    inset: 4px;
+    content: "";
+    background: #fff;
+    border-radius: 50%;
+  }
+
+  i {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 1;
+    width: 6px;
+    height: 6px;
+    background: #27a962;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    animation: ongoingTaskDot 1.6s ease-in-out infinite;
+  }
+}
+
+.ongoing-task-main {
+  flex: 1;
+  min-width: 0;
+
+  strong {
+    display: block;
+    overflow: hidden;
+    font-size: 12px;
+    color: #2b3a36;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  p {
+    margin: 3px 0;
+    overflow: hidden;
+    font-size: 10.5px;
+    color: #71877b;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.ongoing-task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 10px;
+  color: #91a098;
+
+  span {
+    display: inline-flex;
+    gap: 3px;
+    align-items: center;
+  }
+}
+
+.ongoing-task-view {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  font-size: 11px;
+  color: #238d54;
+  cursor: pointer;
+  background: #effaf3;
+  border: 1px solid #cce8d7;
+  border-radius: 7px;
+  transition: color .2s ease, background-color .2s ease, border-color .2s ease,
+    box-shadow .2s ease, transform .2s ease;
+
+  &:hover {
+    color: #fff;
+    background: #2ecc71;
+    border-color: #2ecc71;
+    box-shadow: 0 5px 13px rgba(46, 204, 113, .2);
+    transform: translateX(1px);
+  }
+}
+
+.ongoing-analysis-foot {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed rgba(75, 148, 106, .2);
+}
+
+.ongoing-analysis-more,
+.ongoing-analysis-tip {
+  margin: 0;
+  font-size: 10.5px;
+  color: #7a9083;
+}
+
+.ongoing-analysis-tip {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  margin-left: auto;
+  white-space: nowrap;
+
+  i {
+    color: #51bf7c;
+  }
+}
+
+@keyframes ongoingPanelGlow {
+  0%, 100% { box-shadow: 0 12px 32px rgba(24, 98, 58, .07); }
+  50% { box-shadow: 0 14px 38px rgba(46, 204, 113, .13); }
+}
+
+@keyframes ongoingScanLine {
+  0% { opacity: 0; transform: translateX(-120%); }
+  12% { opacity: 1; }
+  62% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(320%); }
+}
+
+@keyframes ongoingOrbit {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes ongoingBellRing {
+  0%, 88%, 100% { transform: rotate(0); }
+  91% { transform: rotate(10deg); }
+  94% { transform: rotate(-8deg); }
+  97% { transform: rotate(4deg); }
+}
+
+@keyframes ongoingAlertWave {
+  0% { opacity: .62; transform: scale(.92); }
+  75%, 100% { opacity: 0; transform: scale(1.24); }
+}
+
+@keyframes ongoingLivePulse {
+  0% { box-shadow: 0 0 0 0 rgba(46, 204, 113, .35); }
+  70% { box-shadow: 0 0 0 8px rgba(46, 204, 113, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(46, 204, 113, 0); }
+}
+
+@keyframes ongoingTaskIn {
+  from { opacity: 0; transform: translateY(8px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes ongoingTaskSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes ongoingTaskDot {
+  0%, 100% { opacity: .55; transform: translate(-50%, -50%) scale(.8); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+}
+
+@keyframes ongoingCardSheen {
+  0%, 72% { opacity: 0; transform: translateX(0) skewX(-18deg); }
+  78% { opacity: .32; }
+  92%, 100% { opacity: 0; transform: translateX(520%) skewX(-18deg); }
+}
+
+@keyframes ongoingRefreshSpin {
+  to { transform: rotate(360deg); }
 }
 
 @media screen and (max-width: 991px) {
@@ -2807,6 +3752,16 @@ export default {
   .path-card,
   .mode-card {
     min-height: auto;
+  }
+
+  .ongoing-analysis-head {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .ongoing-analysis-actions {
+    justify-content: flex-end;
+    width: 100%;
   }
 }
 
@@ -2858,6 +3813,51 @@ export default {
     display: none;
   }
 
+  .ongoing-analysis-title {
+    gap: 10px;
+  }
+
+  .ongoing-alert-icon {
+    flex-basis: 38px;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+
+    i {
+      font-size: 18px;
+    }
+  }
+
+  .ongoing-title-copy strong {
+    font-size: 14px;
+  }
+
+  .ongoing-count-number {
+    min-width: 28px;
+    height: 27px;
+    padding: 0 7px;
+    font-size: 18px;
+  }
+
+  .ongoing-analysis-actions {
+    justify-content: flex-start;
+  }
+
+  .ongoing-analysis-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ongoing-analysis-foot {
+    flex-direction: column;
+    gap: 4px;
+    align-items: flex-start;
+  }
+
+  .ongoing-analysis-tip {
+    margin-left: 0;
+    white-space: normal;
+  }
+
   .selected-match-toolbar {
     align-items: flex-start;
     flex-direction: column;
@@ -2896,6 +3896,28 @@ export default {
 
   .detail-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ongoing-analysis-card,
+  .ongoing-analysis-card::before,
+  .ongoing-analysis-card::after,
+  .ongoing-alert-icon i,
+  .ongoing-alert-wave,
+  .ongoing-live-dot,
+  .ongoing-task-card,
+  .ongoing-task-card::after,
+  .ongoing-task-status,
+  .ongoing-task-status i,
+  .ongoing-refresh i,
+  .analysis-hero-icon-ping {
+    animation: none !important;
+  }
+
+  .ongoing-count-pop-enter-active,
+  .ongoing-count-pop-leave-active {
+    transition: none !important;
   }
 }
 </style>

@@ -68,115 +68,124 @@
       </el-form-item>
     </el-form>
 
-    <el-row :gutter="10" class="mb8">
-      <el-col :span="1.5" style="margin-bottom: 10px;">
-        <el-button type="primary" plain icon="el-icon-plus" size="mini" @click="handleAdd"
-          v-hasPermi="['dortmund:extra:add']">记录外快盈亏</el-button>
-      </el-col>
-      <el-col :span="1.5" style="margin-bottom: 10px;">
-        <el-button type="info" plain icon="el-icon-magic-stick" size="mini" :disabled="ids.length < mergeMinimum"
-          @click="handleMerge" v-hasPermi="['dortmund:extra:merge']">合并</el-button>
-      </el-col>
-      <el-col :span="1.5" style="margin-bottom: 10px;">
-        <el-button type="success" plain icon="el-icon-edit" size="mini" :disabled="single" @click="handleUpdate"
-          v-hasPermi="['dortmund:extra:edit']">修改</el-button>
-      </el-col>
-      <el-col :span="1.5" style="margin-bottom: 10px;">
-        <el-button type="danger" plain icon="el-icon-delete" size="mini" :disabled="multiple" @click="handleDelete"
-          v-hasPermi="['dortmund:extra:remove']">删除</el-button>
-      </el-col>
-      <el-col :span="1.5" style="margin-bottom: 10px;">
-        <dortmund-export-menu title="盈亏外快" endpoint="/dortmund/extra/export" :params="queryParams"
-          permission="dortmund:extra:export" file-prefix="dortmund-extra" />
-      </el-col>
-      <el-col :span="1.5" style="margin-bottom: 10px;">
-        <el-button type="info" plain icon="el-icon-data-line" size="mini"
-          @click="handleOpenDataAnalysis">查看外快盈亏历史数据走势图</el-button>
-      </el-col>
-      <!-- 扩展功能：数值模拟（右侧抽屉滑入）与组合回报（预留，开发中） -->
-      <el-col :span="1.5" style="margin-bottom: 10px;">
-        <el-button type="success" plain icon="el-icon-cpu" size="mini" @click="handleOpenSimulate">数值模拟</el-button>
-      </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
-    </el-row>
+    <div class="extra-toolbar-card">
+      <el-row :gutter="10" class="mb8 extra-toolbar-row">
+        <el-col :span="1.5" style="margin-bottom: 10px;">
+          <el-button type="primary" plain icon="el-icon-plus" size="mini" @click="handleAdd"
+            v-hasPermi="['dortmund:extra:add']">记录外快盈亏</el-button>
+        </el-col>
+        <el-col :span="1.5" style="margin-bottom: 10px;">
+          <el-button type="info" plain icon="el-icon-magic-stick" size="mini" :disabled="ids.length < mergeMinimum"
+            @click="handleMerge" v-hasPermi="['dortmund:extra:merge']">合并</el-button>
+        </el-col>
+        <el-col :span="1.5" style="margin-bottom: 10px;">
+          <el-button type="success" plain icon="el-icon-edit" size="mini" :disabled="single" @click="handleUpdate"
+            v-hasPermi="['dortmund:extra:edit']">修改</el-button>
+        </el-col>
+        <el-col :span="1.5" style="margin-bottom: 10px;">
+          <el-button type="danger" plain icon="el-icon-delete" size="mini" :disabled="multiple" @click="handleDelete"
+            v-hasPermi="['dortmund:extra:remove']">删除</el-button>
+        </el-col>
+        <el-col :span="1.5" style="margin-bottom: 10px;">
+          <dortmund-export-menu title="盈亏外快" endpoint="/dortmund/extra/export" :params="queryParams"
+            permission="dortmund:extra:export" file-prefix="dortmund-extra" />
+        </el-col>
+        <el-col :span="1.5" style="margin-bottom: 10px;">
+          <el-button type="info" plain icon="el-icon-data-line" size="mini"
+            @click="handleOpenDataAnalysis">查看外快盈亏历史数据走势图</el-button>
+        </el-col>
+        <!-- 扩展功能：数值模拟（右侧抽屉滑入）与组合回报（预留，开发中） -->
+        <el-col :span="1.5" style="margin-bottom: 10px;">
+          <el-button type="success" plain icon="el-icon-cpu" size="mini" @click="handleOpenSimulate">数值模拟</el-button>
+        </el-col>
+        <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      </el-row>
+    </div>
 
-    <el-table v-loading="loading" :data="extraList" @selection-change="handleSelectionChange">
-      <el-table-column type="selection" width="46" align="center" />
-      <el-table-column label="外快总金额" align="center" prop="extraMoney" fixed="left" width="120" />
-      <el-table-column label="是否盈利" align="center" prop="isWin" fixed="left" width="96">
-        <template slot-scope="scope">
-          <dict-tag :options="dict.type.sys_yes_no" :value="scope.row.isWin" />
-        </template>
-      </el-table-column>
-      <el-table-column label="本次盈亏" align="center" prop="winMoney" fixed="left" width="130">
-        <template slot-scope="scope">
-          <span :class="['money-text', getMoneyClass(scope.row.isWin === 'Y' ? 1 : parseFloat(scope.row.winMoney))]">{{
-            formatMoneyDisplay(scope.row.winMoney) }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="历史总盈亏" align="center" prop="currentMoney" width="130">
-        <template slot-scope="scope">
-          <span :class="['money-text', getMoneyClass(parseFloat(scope.row.currentMoney))]">{{
-            formatMoneyDisplay(scope.row.currentMoney) }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="当前本金" align="center" prop="seedMoney" width="112">
-        <template slot-scope="scope">
-          <span>{{ formatMoneyDisplay(scope.row.seedMoney) }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="已落袋盈利" align="center" prop="saveMoney" width="132">
-        <template slot-scope="scope">
-          <span>{{ formatMoneyDisplay(scope.row.saveMoney) }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="目标金额" align="center" prop="targetMoney" width="112">
-        <template slot-scope="scope">
-          <span>{{ formatMoneyDisplay(scope.row.targetMoney) }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="外快备注" align="center" prop="extraRemark" min-width="200" :show-overflow-tooltip="true" />
-      <el-table-column label="关联方案计划" align="center" prop="planCount" width="120">
-        <template slot-scope="scope">
-          <el-tag v-if="scope.row.planCount > 0" size="small" effect="plain" type="success" class="plan-link-column-tag"
-            @click.native="handleViewRowPlans(scope.row)">{{ scope.row.planCount
-            }} 条</el-tag>
-          <span v-else>未关联</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="记录更新者" align="center" prop="updateBy" min-width="100" show-overflow-tooltip>
-        <template slot-scope="scope">{{ formatAuditActor(scope.row.updateBy) }}</template>
-      </el-table-column>
-      <el-table-column label="记录更新时间" align="center" prop="updateTime" width="150" class-name="dortmund-nowrap-cell"
-        sortable>
-        <template slot-scope="scope">
-          <span>{{ parseTime(scope.row.updateTime, "{y}-{m}-{d} {h}:{i}:{s}") }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="记录创建者" align="center" prop="createBy" min-width="100" show-overflow-tooltip>
-        <template slot-scope="scope">{{ formatAuditActor(scope.row.createBy) }}</template>
-      </el-table-column>
-      <el-table-column label="记录创建时间" align="center" prop="createTime" fixed="right" width="150"
-        class-name="dortmund-nowrap-cell" sortable>
-        <template slot-scope="scope">
-          <span>{{ parseTime(scope.row.createTime, "{y}-{m}-{d} {h}:{i}:{s}") }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" align="center" class-name="small-padding fixed-width dortmund-action-column"
-        fixed="right" width="122">
-        <template slot-scope="scope">
-          <dortmund-action-button label="详情" icon="el-icon-document" action="detail" @click="handleDetail(scope.row)"
-            v-hasPermi="['dortmund:extra:query']" />
-          <dortmund-action-button label="修改" icon="el-icon-edit" action="edit" @click="handleUpdate(scope.row)"
-            v-hasPermi="['dortmund:extra:edit']" />
-          <dortmund-action-button label="删除" icon="el-icon-delete" action="delete" @click="handleDelete(scope.row)"
-            v-hasPermi="['dortmund:extra:remove']" />
-        </template>
-      </el-table-column>
-    </el-table>
+    <div class="dl-list-card extra-list-card">
+      <el-table v-loading="loading" :data="extraList" class="extra-list-table"
+        @selection-change="handleSelectionChange">
+        <el-table-column type="selection" width="46" align="center" />
+        <el-table-column label="外快总金额" align="center" prop="extraMoney" fixed="left" width="120" />
+        <el-table-column label="是否盈利" align="center" prop="isWin" fixed="left" width="96">
+          <template slot-scope="scope">
+            <dict-tag :options="dict.type.sys_yes_no" :value="scope.row.isWin" />
+          </template>
+        </el-table-column>
+        <el-table-column label="本次盈亏" align="center" prop="winMoney" fixed="left" width="130">
+          <template slot-scope="scope">
+            <span
+              :class="['money-text', getMoneyClass(scope.row.isWin === 'Y' ? 1 : parseFloat(scope.row.winMoney))]">{{
+                formatMoneyDisplay(scope.row.winMoney) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="历史总盈亏" align="center" prop="currentMoney" width="130">
+          <template slot-scope="scope">
+            <span :class="['money-text', getMoneyClass(parseFloat(scope.row.currentMoney))]">{{
+              formatMoneyDisplay(scope.row.currentMoney) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="当前本金" align="center" prop="seedMoney" width="112">
+          <template slot-scope="scope">
+            <span>{{ formatMoneyDisplay(scope.row.seedMoney) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="已落袋盈利" align="center" prop="saveMoney" width="132">
+          <template slot-scope="scope">
+            <span>{{ formatMoneyDisplay(scope.row.saveMoney) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="目标金额" align="center" prop="targetMoney" width="112">
+          <template slot-scope="scope">
+            <span>{{ formatMoneyDisplay(scope.row.targetMoney) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="外快备注" align="center" prop="extraRemark" min-width="200" :show-overflow-tooltip="true" />
+        <el-table-column label="关联方案计划" align="center" prop="planCount" width="120">
+          <template slot-scope="scope">
+            <el-tag v-if="scope.row.planCount > 0" size="small" effect="plain" type="success"
+              class="plan-link-column-tag" @click.native="handleViewRowPlans(scope.row)">{{ scope.row.planCount
+              }} 条</el-tag>
+            <span v-else>未关联</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="记录更新者" align="center" prop="updateBy" min-width="100" show-overflow-tooltip>
+          <template slot-scope="scope">{{ formatAuditActor(scope.row.updateBy) }}</template>
+        </el-table-column>
+        <el-table-column label="记录更新时间" align="center" prop="updateTime" width="150" class-name="dortmund-nowrap-cell"
+          sortable>
+          <template slot-scope="scope">
+            <span>{{ parseTime(scope.row.updateTime, "{y}-{m}-{d} {h}:{i}:{s}") }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="记录创建者" align="center" prop="createBy" min-width="100" show-overflow-tooltip>
+          <template slot-scope="scope">{{ formatAuditActor(scope.row.createBy) }}</template>
+        </el-table-column>
+        <el-table-column label="记录创建时间" align="center" prop="createTime" fixed="right" width="150"
+          class-name="dortmund-nowrap-cell" sortable>
+          <template slot-scope="scope">
+            <span>{{ parseTime(scope.row.createTime, "{y}-{m}-{d} {h}:{i}:{s}") }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" align="center" class-name="small-padding fixed-width dortmund-action-column"
+          fixed="right" width="122">
+          <template slot-scope="scope">
+            <dortmund-action-button label="详情" icon="el-icon-document" action="detail" @click="handleDetail(scope.row)"
+              v-hasPermi="['dortmund:extra:query']" />
+            <dortmund-action-button label="修改" icon="el-icon-edit" action="edit" @click="handleUpdate(scope.row)"
+              v-hasPermi="['dortmund:extra:edit']" />
+            <dortmund-action-button label="删除" icon="el-icon-delete" action="delete" @click="handleDelete(scope.row)"
+              v-hasPermi="['dortmund:extra:remove']" />
+          </template>
+        </el-table-column>
+      </el-table>
 
-    <pagination v-show="total > 0" :total="total" popper-class="dortmund-theme-popper" :page.sync="queryParams.pageNum"
-      :limit.sync="queryParams.pageSize" :page-sizes="pageSizes" @pagination="getList" />
+      <div class="extra-list-footer">
+        <pagination v-show="total > 0" :total="total" popper-class="dortmund-theme-popper"
+          :page.sync="queryParams.pageNum" :limit.sync="queryParams.pageSize" :page-sizes="pageSizes"
+          @pagination="getList" />
+      </div>
+    </div>
 
     <!-- 外快盈亏只读详情抽屉：金额构成、关联方案与审计信息统一在侧边展示 -->
     <dortmund-detail-drawer :visible.sync="detailVisible" title="外快盈亏详情" subtitle="查看金额构成、关联方案与审计信息"
@@ -272,7 +281,7 @@ const EXTRA_EDIT_ROUTE_PATH = "/dortmund/extra-edit/index";
 // 二级录入页保存成功后通知列表页刷新（仅当前浏览器会话有效）
 const EXTRA_EDIT_REFRESH_KEY = "dortmund-extra-edit-refresh-required";
 
-// 入口预置标记的本地缓存key（总览页/流程图页写入，与 overview/workflow 页保持一致）
+// 入口预置标记的本地缓存key（总览页写入，与 overview 页保持一致）
 const PAGE_MODE_KEY = "dortmund-extra-page-mode";
 
 import { formatAuditActor } from "@/views/fx67ll/dortmund/other/utils/audit";
@@ -633,6 +642,123 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+/* 操作按钮区：仅强化容器层次与动效，按钮自身的 type、plain、图标和尺寸保持不变 */
+.extra-toolbar-card {
+  position: relative;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 100% 0, rgba(46, 204, 113, .09), transparent 30%),
+    linear-gradient(135deg, #fff 0%, #f8fdfa 100%);
+  border: 1px solid #e3eee8;
+  border-radius: 14px;
+  box-shadow: 0 6px 20px rgba(46, 204, 113, .07);
+  animation: extraToolbarIn .36s ease both;
+
+  &::before {
+    position: absolute;
+    top: 14px;
+    bottom: 14px;
+    left: 0;
+    width: 3px;
+    content: "";
+    background: linear-gradient(180deg, #61d997, #2ecc71);
+    border-radius: 0 3px 3px 0;
+  }
+}
+
+.extra-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+  margin: 0 !important;
+
+  ::v-deep .el-col {
+    flex: 0 0 auto;
+    width: auto !important;
+    max-width: none;
+    margin-bottom: 0 !important;
+  }
+
+  ::v-deep .top-right-btn {
+    margin-right: 0 !important;
+    margin-left: auto;
+    float: none;
+  }
+}
+
+.extra-list-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.extra-list-table {
+  ::v-deep .el-table__body tr {
+    animation: extraRowIn .28s ease both;
+  }
+
+  ::v-deep .el-table__body tr:nth-child(2) {
+    animation-delay: .025s;
+  }
+
+  ::v-deep .el-table__body tr:nth-child(3) {
+    animation-delay: .05s;
+  }
+
+  ::v-deep .el-table__body tr:nth-child(4) {
+    animation-delay: .075s;
+  }
+
+  ::v-deep .el-table__body tr:nth-child(5) {
+    animation-delay: .1s;
+  }
+
+  ::v-deep .el-table__body tr:hover>td {
+    background: #f3fbf7 !important;
+  }
+
+  ::v-deep .el-table__body tr>td {
+    transition: background-color .18s ease;
+  }
+}
+
+.extra-list-footer {
+  padding: 10px 16px 2px;
+  background: linear-gradient(180deg, #fcfefd, #f7fbf9);
+  border-top: 1px solid #edf4f0;
+
+  ::v-deep .el-pagination {
+    padding: 0;
+    margin: 0;
+  }
+}
+
+@keyframes extraToolbarIn {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes extraRowIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 /* 金额列配色：正数绿、负数红、零灰 */
 .money-text {
 
