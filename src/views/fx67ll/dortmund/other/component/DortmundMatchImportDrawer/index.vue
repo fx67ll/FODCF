@@ -7,26 +7,30 @@
       :parsed-tip="modeMeta.parsedTip" :raw-json.sync="rawJson" :source-type.sync="sourceType" :file-name="fileName"
       :parsed="parsed" :parsing="parsing" :importing="importing" :parse-message="parseMessage"
       :total-count="parsedRows.length" :valid-count="validCount" :invalid-count="invalidCount"
-      :selected-count="selectedCount" has-prompt has-backend-validation :backend-validating="backendValidating"
+      :selected-count="selectedCount" has-backend-validation :backend-validating="backendValidating"
       :backend-validated="backendValidated" @raw-input="markDirty" @source-type-change="handleSourceTypeChange"
       @file-change="handleFileChange" @clear="clearSource" @parse="parseJson" @backend-validate="validateOnBackend"
       @select-all="selectAllValid" @clear-selection="clearSelection" @import="submitImport"
-      @download-template="downloadTemplate" @show-prompt="handleShowPromptFallback" @show-format="formatVisible = true"
       @closed="resetDrawer">
-      <template slot="template-action">
-        <dortmund-prompt-type-menu title="选择模板类型" subtitle="模板下载独立选择范围，不会切换当前导入模式"
-          tip="比赛记录模板用于新增比赛；比赛结果模板只补录既有比赛的赛果与倍率。" button-label="下载 JSON 模板" button-icon="el-icon-download"
-          button-type="primary" :options="promptTypeOptions" :disabled="importing" @select="handleTemplateActionType" />
-      </template>
-      <template slot="prompt-action">
-        <dortmund-prompt-type-menu title="选择提示词采集模式" subtitle="仅决定本次生成的 AI 提示词，不会切换当前导入模式"
-          tip="比赛结果提示词需要先选择比赛，系统会自动注入平台比赛编码。" :options="promptTypeOptions" :disabled="importing"
-          @select="handlePromptCollectionType" />
-      </template>
-      <template slot="format-action">
-        <dortmund-prompt-type-menu title="选择字段说明类型" subtitle="字段说明独立选择范围，不会切换当前导入模式"
-          tip="新增比赛与比赛结果使用不同的标准字段，请按本次整理目标查看。" button-label="字段格式说明" button-icon="el-icon-tickets" button-type="warning"
-          :options="promptTypeOptions" :disabled="importing" @select="handleFormatActionType" />
+      <template slot="custom-actions">
+        <div class="match-import-action-gate">
+          <!-- 唯一类型入口：选定后三个动作统一跟随当前类型，不再为每个按钮单独维护类型。 -->
+          <dortmund-prompt-type-menu title="选择导入类型" subtitle="先确定本次操作范围，再使用模板、提示词和字段说明"
+            tip="切换类型会同步模板、字段说明、预览列与提交接口；已输入的内容需要按新类型重新导入。"
+            :button-label="selectedImportType ? activeImportTypeLabel : '选择导入类型'"
+            button-icon="el-icon-s-operation" button-type="danger"
+            :options="promptTypeOptions" :disabled="importing" @select="handleImportTypeSelect" />
+          <transition name="match-import-actions">
+            <div v-if="selectedImportType" class="match-import-action-group">
+              <el-button size="mini" class="json-import-tool-btn is-template" type="primary" plain
+                icon="el-icon-download" :disabled="importing" @click="downloadTemplate">下载 JSON 模板</el-button>
+              <el-button size="mini" class="json-import-tool-btn is-prompt" type="success" plain icon="el-icon-view"
+                :disabled="importing" @click="handleShowPrompt">查看 AI 采集提示词</el-button>
+              <el-button size="mini" class="json-import-tool-btn is-format" type="warning" plain
+                icon="el-icon-tickets" :disabled="importing" @click="formatVisible = true">字段格式说明</el-button>
+            </div>
+          </transition>
+        </div>
       </template>
       <template slot="preview">
         <div v-if="backendValidated" class="match-import-backend-result"
@@ -324,6 +328,8 @@ export default {
     return {
       // match=批量创建比赛记录；result=为既有比赛补录赛果和倍率记录。
       importType: "match",
+      // 操作类型必须由用户显式选择；选择前不展示模板、提示词和字段说明动作。
+      selectedImportType: "",
       sourceType: "paste",
       rawJson: "",
       fileName: "",
@@ -353,9 +359,6 @@ export default {
       },
       promptVisible: false,
       formatVisible: false,
-      // 模板、提示词和字段说明各自保留动作类型，避免点击一个按钮时悄悄切换导入模式。
-      promptActionType: "match",
-      formatActionType: "match",
       aiPrompt: "",
       promptTypeOptions: [
         {
@@ -436,10 +439,29 @@ export default {
     isResultMode() {
       return this.importType === "result";
     },
+    activeImportTypeLabel() {
+      const selected = this.promptTypeOptions.find((option) => option.command === this.importType);
+      return selected ? selected.label : "未选择类型";
+    },
     fuzzyConfirmOriginalName() {
       return this.fuzzyConfirmContext.originalName || "未填写";
     },
     modeMeta() {
+      if (!this.selectedImportType) {
+        return {
+          title: "比赛数据 JSON 导入",
+          subtitle: "先选择本次要采集比赛记录或补录比赛结果，再按对应标准准备 JSON。",
+          icon: "el-icon-upload2",
+          entityLabel: "比赛数据",
+          introTitle: "先选择导入类型，再解析校验",
+          introDescription: "比赛记录用于新增比赛及倍率，比赛结果用于补录既有比赛的赛果与倍率。选择类型后会展示模板、提示词和字段说明，三类动作始终与当前类型保持一致。",
+          sourceHint: "请先通过顶部“选择导入类型”确定本次操作范围。",
+          placeholder: "请先选择导入类型，再粘贴对应的标准 JSON。",
+          idleTip: "请先选择导入类型；未选择类型时不会解析或提交任何数据。",
+          parsedTip: "请确认当前导入类型与 JSON 根节点 type 一致；确认后仍需整批复核，任一条失败全部回滚。",
+          templateName: "dortmund-match-import-template.json",
+        };
+      }
       if (this.isResultMode) {
         return {
           title: "比赛结果 JSON 导入",
@@ -447,7 +469,7 @@ export default {
           icon: "el-icon-circle-check",
           entityLabel: "比赛结果",
           introTitle: "先按比赛编码校验，再选择需要补录的赛果",
-          introDescription: "支持粘贴标准 JSON 或选择 JSON 文件。比赛编码必须与当前账号可维护的既有比赛一致；确认写入前不会更新任何数据，只有勾选且服务端校验通过的条目才会落库，任一条失败整批回滚。",
+          introDescription: "支持粘贴标准 JSON 或选择 JSON 文件。比赛编码必须和真实数据一致，确认写入前不会持久化数据，只有勾选且服务端校验通过的条目才会落库，任一条失败整批回滚。",
           sourceHint: 'JSON 顶层必须包含 type: "matchResult" 与 matchResults 数组。',
           placeholder: '请粘贴第三方 AI 输出的 JSON，例如：{"type":"matchResult","matchResults":[{ "matchCode": "...", "matchResult": "0", "multiplierResult": "HW", "multipliers": [] }]}',
           idleTip: "本地解析只做结构预检；点击“后端校验”可提前发现比赛归属、赛果变化和倍率记录问题。",
@@ -465,7 +487,7 @@ export default {
         icon: "el-icon-football",
         entityLabel: "比赛记录",
         introTitle: "先解析校验，再选择需要写入的比赛",
-        introDescription: "支持粘贴标准 JSON 或选择 JSON 文件。解析后进入勾选步骤，可先执行后端只读校验；所有记录统一采用排序首个可用赛季，确认写入前不会产生任何比赛，任一条失败整批回滚。",
+        introDescription: "支持粘贴标准 JSON 或选择 JSON 文件。解析后进入勾选步骤，可先执行后端只读校验，默认使用排序首个可用赛季，确认写入前不会产生任何比赛，任一条失败整批回滚。",
         sourceHint: 'JSON 顶层必须包含 type: "match" 与 matches 数组。',
         placeholder: '请粘贴第三方 AI 输出的 JSON，例如：{"type":"match","matches":[{ "homeTeamName": "...", "awayTeamName": "...", "matchTime": "2026-11-26 20:30:00", "multipliers": [] }]}',
         idleTip: "本地解析只做结构预检；点击“后端校验”可提前发现球队、唯一性和倍率问题，并确认自动采用的赛季。",
@@ -478,16 +500,16 @@ export default {
       };
     },
     promptIsResultMode() {
-      return this.promptActionType === "result";
+      return this.isResultMode;
     },
     promptActionMeta() {
-      return this.resolveAuxiliaryMeta(this.promptActionType);
+      return this.resolveAuxiliaryMeta(this.importType);
     },
     formatActionMeta() {
-      return this.resolveAuxiliaryMeta(this.formatActionType);
+      return this.resolveAuxiliaryMeta(this.importType);
     },
     formatFieldDescriptions() {
-      return this.formatActionType === "result"
+      return this.isResultMode
         ? DORTMUND_MATCH_RESULT_IMPORT_FIELDS : DORTMUND_MATCH_IMPORT_FIELDS;
     },
     promptScopeSummary() {
@@ -500,7 +522,7 @@ export default {
     },
   },
   methods: {
-    // 三个顶部快捷动作共用类型选择组件，但动作范围互相独立，不隐式改写当前导入模式。
+    // 三个顶部动作只读取当前唯一类型，避免模板、提示词、字段说明与提交接口使用不同模式。
     resolveAuxiliaryMeta(type) {
       if (type === "result") {
         return {
@@ -519,33 +541,39 @@ export default {
         templateName: "dortmund-match-import-template.json",
       };
     },
-    handleTemplateActionType(type) {
-      if (this.importing) return;
-      const content = type === "result"
-        ? buildDortmundMatchResultImportTemplate()
-        : buildDortmundMatchImportTemplate();
-      const blob = new Blob([content], { type: "application/json;charset=utf-8" });
-      this.$download.saveAs(blob, this.resolveAuxiliaryMeta(type).templateName);
+    ensureImportTypeSelected() {
+      if (this.selectedImportType) return true;
+      this.$modal.msgWarning("请先选择本次导入类型");
+      return false;
     },
-    handleFormatActionType(type) {
+    // 切换类型时清空旧预览与采集范围，防止比赛记录 JSON 被误提交到赛果接口。
+    handleImportTypeSelect(type) {
       if (this.importing) return;
-      this.formatActionType = type === "result" ? "result" : "match";
-      this.formatVisible = true;
+      const nextType = type === "result" ? "result" : "match";
+      if (this.selectedImportType === nextType) return;
+      const hasInput = Boolean(this.rawJson.trim() || this.parsed || this.parsedRows.length);
+      this.selectedImportType = nextType;
+      this.importType = nextType;
+      this.promptVisible = false;
+      this.formatVisible = false;
+      this.matchSelectorVisible = false;
+      this.selectedPromptMatches = [];
+      this.aiPrompt = "";
+      if (hasInput) {
+        this.clearSource();
+        this.$modal.msgInfo("导入类型已切换，请按新类型重新粘贴或选择 JSON");
+      }
     },
-    // 提示词类型只作用于本次提示词；比赛结果必须先选比赛，避免手工填写或猜测平台编码。
-    handlePromptCollectionType(type) {
-      if (this.importing) return;
-      this.promptActionType = type === "result" ? "result" : "match";
-      if (type === "result") {
+    // 比赛结果提示词必须先选比赛，系统自动注入平台编码，禁止手工猜测或扩展范围。
+    handleShowPrompt() {
+      if (this.importing || !this.ensureImportTypeSelected()) return;
+      if (this.isResultMode) {
         this.selectedPromptMatches = [];
         this.matchSelectorVisible = true;
         return;
       }
       this.aiPrompt = buildDortmundMatchImportPrompt();
       this.promptVisible = true;
-    },
-    handleShowPromptFallback() {
-      this.$modal.msgInfo("请先从提示词按钮的下拉菜单选择采集比赛记录或补录比赛结果");
     },
     // 统一赛果提示词的比赛编码来源：列表快捷复制与抽屉内提示词共用同一过滤与提示口径。
     resolveResultPromptMatches(matches) {
@@ -582,7 +610,6 @@ export default {
       const validMatches = this.resolveResultPromptMatches(selected);
       this.matchSelectorVisible = false;
       if (!validMatches.length) return;
-      this.promptActionType = "result";
       this.selectedPromptMatches = validMatches;
       this.aiPrompt = this.buildResultImportPrompt(validMatches);
       this.promptVisible = true;
@@ -639,6 +666,7 @@ export default {
       reader.readAsText(rawFile, "utf-8");
     },
     parseJson() {
+      if (!this.ensureImportTypeSelected()) return;
       if (!this.rawJson.trim()) {
         this.$modal.msgError("请先粘贴或选择 JSON 内容");
         return;
@@ -649,6 +677,11 @@ export default {
       this.resetTeamMatchingUi();
       try {
         const payload = this.extractPayload(this.rawJson);
+        if (payload.type !== this.importType) {
+          const selectedLabel = this.isResultMode ? "补录比赛结果" : "采集比赛记录";
+          const payloadLabel = payload.type === "result" ? "补录比赛结果" : "采集比赛记录";
+          throw new Error(`当前选择的是“${selectedLabel}”，但 JSON type 对应“${payloadLabel}”，请切换类型或修正 JSON 根节点`);
+        }
         const rows = payload.rows;
         if (rows.length > MAX_IMPORT_ROWS) {
           throw new Error(`单次最多导入 ${MAX_IMPORT_ROWS} 条${payload.type === "result" ? "比赛结果" : "比赛记录"}`);
@@ -667,7 +700,6 @@ export default {
             }
           });
         }
-        this.importType = payload.type;
         this.parsedRows = nextRows;
         this.selectedRows = [];
         this.parsed = true;
@@ -1233,7 +1265,7 @@ export default {
       };
     },
     submitImport() {
-      if (!this.selectedRows.length || this.importing) return;
+      if (!this.ensureImportTypeSelected() || !this.selectedRows.length || this.importing) return;
       this.importing = true;
       const rows = this.selectedRows.map(this.buildCanonicalRow);
       const request = this.isResultMode ? importMatchResultJson(rows) : importMatchJson(rows);
@@ -1250,6 +1282,7 @@ export default {
       });
     },
     downloadTemplate() {
+      if (!this.ensureImportTypeSelected()) return;
       const content = this.isResultMode
         ? buildDortmundMatchResultImportTemplate()
         : buildDortmundMatchImportTemplate();
@@ -1287,6 +1320,7 @@ export default {
       this.drawerVisible = false;
     },
     resetDrawer() {
+      this.selectedImportType = "";
       this.importType = "match";
       this.sourceType = "paste";
       this.parseMessage = "";
@@ -1301,8 +1335,6 @@ export default {
       this.matchSelectorVisible = false;
       this.promptVisible = false;
       this.formatVisible = false;
-      this.promptActionType = "match";
-      this.formatActionType = "match";
       this.aiPrompt = "";
       this.rawJson = "";
       this.fileName = "";
@@ -1312,6 +1344,103 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+.match-import-action-gate,
+.match-import-action-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.match-import-action-gate {
+  width: 100%;
+}
+
+.match-import-action-group .json-import-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 11px;
+  margin-left: 0;
+  font-weight: 500;
+  border-radius: 8px;
+  box-shadow: none;
+  transition: color .18s ease, border-color .18s ease, background-color .18s ease,
+    box-shadow .18s ease, transform .18s ease;
+
+  ::v-deep > span {
+    display: inline-flex;
+    gap: 5px;
+    align-items: center;
+    margin-left: 0;
+  }
+
+  ::v-deep > i {
+    margin-right: 5px;
+    font-size: 13px;
+    line-height: 1;
+  }
+
+  &:hover:not(.is-disabled),
+  &:focus:not(.is-disabled) {
+    transform: translateY(-1px);
+  }
+
+  &.is-template {
+    color: #2f8be6;
+    background: #f5faff;
+    border-color: #cfe5fc;
+
+    &:hover:not(.is-disabled),
+    &:focus:not(.is-disabled) {
+      color: #1f7edb;
+      background: #edf6ff;
+      border-color: #9fcdf8;
+      box-shadow: 0 5px 12px rgba(64, 158, 255, .14);
+    }
+  }
+
+  &.is-prompt {
+    color: #2b9c61;
+    background: #f4fcf7;
+    border-color: #cfeedd;
+
+    &:hover:not(.is-disabled),
+    &:focus:not(.is-disabled) {
+      color: #218b52;
+      background: #ebf9f1;
+      border-color: #9ad8b5;
+      box-shadow: 0 5px 12px rgba(47, 168, 102, .13);
+    }
+  }
+
+  &.is-format {
+    color: #c78320;
+    background: #fffaf1;
+    border-color: #f3e0bd;
+
+    &:hover:not(.is-disabled),
+    &:focus:not(.is-disabled) {
+      color: #b47112;
+      background: #fff5e5;
+      border-color: #edc889;
+      box-shadow: 0 5px 12px rgba(230, 162, 60, .14);
+    }
+  }
+}
+
+.match-import-actions-enter-active,
+.match-import-actions-leave-active {
+  transition: opacity .2s ease, transform .2s ease;
+}
+
+.match-import-actions-enter,
+.match-import-actions-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
 .match-import-backend-result {
   display: flex;
   gap: 11px;

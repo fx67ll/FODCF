@@ -31,7 +31,7 @@
 
       <div v-if="locked" class="actual-lock-note">
         <i class="el-icon-lock"></i>
-        <span>该回报组合已被方案计划引用，实际本金、实际倍率与实际回报均不可再修改，与组合图片使用同一锁定规则。</span>
+        <span>该回报组合已被方案计划引用，实际本金、实际倍率与实际回报均不可再修改；方案关联不影响组合图片维护。</span>
       </div>
 
       <footer class="actual-metrics-footer">

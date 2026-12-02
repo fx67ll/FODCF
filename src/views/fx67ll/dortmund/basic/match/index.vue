@@ -112,10 +112,11 @@
           <div class="dl-toolbar-side">
             <right-toolbar :showSearch.sync="showSearch" @queryTable="getList">
               <template slot="after-refresh">
-                <el-tooltip v-if="canImportMatchResult" content="复制赛果导入 AI 提示词" placement="top">
+                <el-tooltip v-if="canImportMatchResult"
+                  :content="ids.length > 1 ? '复制赛果导入 AI 提示词' : '请至少选择两条比赛记录'" placement="top">
                   <span class="dl-toolbar-copy">
-                    <el-button size="mini" circle icon="el-icon-copy-document" :disabled="!ids.length"
-                      @click="copyMatchResultPrompt" />
+                    <el-button size="mini" circle icon="el-icon-copy-document" :disabled="ids.length < 2"
+                      :class="{ 'is-ready': ids.length > 1 }" @click="copyMatchResultPrompt" />
                   </span>
                 </el-tooltip>
               </template>
@@ -596,7 +597,8 @@ export default {
       ];
     },
     /** 查询比赛记录列表 */
-    getList() {
+    getList(options = {}) {
+      const scrollPosition = options.preserveScroll ? this.capturePageScroll() : null;
       this.loading = true;
       this.clearDateQueryParams();
       if (null != this.daterangeCreateTime && "" != this.daterangeCreateTime) {
@@ -611,7 +613,7 @@ export default {
         this.queryParams.beginMatchTime = this.daterangeMatchTime[0];
         this.queryParams.endMatchTime = this.daterangeMatchTime[1];
       }
-      listMatch(this.matchRequestParams).then(response => {
+      return listMatch(this.matchRequestParams).then(response => {
         this.matchList = this.formatObjectArrayNullProperty(response.rows);
         this.total = response.total;
       }).catch(() => {
@@ -619,6 +621,25 @@ export default {
         this.total = 0;
       }).finally(() => {
         this.loading = false;
+        this.restorePageScroll(scrollPosition);
+      });
+    },
+    // 快捷录入赛果后页面滚动位置可能因行状态变化而跳动，刷新前后保持原视口高度。
+    capturePageScroll() {
+      if (typeof window === "undefined") {
+        return null;
+      }
+      return {
+        left: window.pageXOffset || document.documentElement.scrollLeft || document.body.scrollLeft || 0,
+        top: window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0,
+      };
+    },
+    restorePageScroll(position) {
+      if (!position || typeof window === "undefined") {
+        return;
+      }
+      this.$nextTick(() => {
+        window.scrollTo(position.left, position.top);
       });
     },
     /** 高级搜索按钮操作 */
@@ -677,6 +698,10 @@ export default {
     },
     // 已选比赛直接复制赛果导入提示词，不打开抽屉；内容与导入 JSON 内的赛果提示词完全一致。
     copyMatchResultPrompt() {
+      if (this.selectedMatches.length < 2) {
+        this.$modal.msgWarning("请至少选择两条比赛记录");
+        return;
+      }
       const drawer = this.$refs.matchImportDrawer;
       if (drawer) {
         drawer.copyResultImportPrompt(this.selectedMatches);
@@ -759,14 +784,14 @@ export default {
         this.matchDetailLoading = false;
       });
     },
-    // 快捷录入成功后同步详情快照并刷新当前列表，保留分页与筛选条件。
+    // 快捷录入成功后同步详情快照并刷新当前列表，保留分页、筛选条件与刷新前滚动位置。
     handleQuickMatchResultSaved(payload) {
       this.matchDetailData = {
         ...this.matchDetailData,
         matchResult: payload.matchResult,
         oddsResult: payload.oddsResult,
       };
-      this.getList();
+      this.getList({ preserveScroll: true });
     },
     // 在侧边面板查看并维护当前比赛关联的信息点，避免跳转页面
     handleInfoPoints(row) {
@@ -880,9 +905,40 @@ export default {
 <style lang="scss" scoped>
 /* 刷新按钮右侧的赛果提示词复制入口，保持公共工具栏按钮间距。 */
 .dl-toolbar-copy {
-  display: inline-block;
-  margin-left: 10px;
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0;
   vertical-align: middle;
+
+  .el-button {
+    transition: color 0.24s ease, background-color 0.24s ease,
+      border-color 0.24s ease, box-shadow 0.24s ease;
+  }
+
+  .el-button.is-disabled,
+  .el-button.is-disabled:hover,
+  .el-button.is-disabled:focus {
+    color: #b4c1ba;
+    cursor: not-allowed;
+    background: #f5f8f6;
+    border-color: #e1e8e4;
+    box-shadow: none;
+  }
+
+  .el-button.is-ready {
+    color: #fff;
+    background: #2ecc71;
+    border-color: #2ecc71;
+    box-shadow: 0 4px 12px rgba(46, 204, 113, 0.22);
+  }
+
+  .el-button.is-ready:hover,
+  .el-button.is-ready:focus {
+    color: #fff;
+    background: #27b964;
+    border-color: #27b964;
+    box-shadow: 0 6px 16px rgba(46, 204, 113, 0.3);
+  }
 }
 
 /* 总览场景球队名称列：主客队双色胶囊，便于快速区分对阵双方 */

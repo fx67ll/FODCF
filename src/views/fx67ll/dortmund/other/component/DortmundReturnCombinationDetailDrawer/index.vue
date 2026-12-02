@@ -6,6 +6,12 @@
     <return-analysis-result v-else :combination="detail" :batch="batchContext"
       :can-view-reason="hasRemarkQueryPermission" />
 
+    <dortmund-odds-statistics-panel :rows="detail.oddsStatistics || []" title="组合倍率选择统计"
+      subtitle="逐场展示组合已选倍率、倍率快照与比赛赛果，数据由后端 SQL 聚合返回" />
+
+    <dortmund-actual-metrics-editor :combination="detail" :locked="Boolean(detail.planLinked)"
+      @saved="handleActualMetricsSaved" />
+
     <dortmund-detail-card v-if="hasImageQueryPermission" title="组合图片" icon="el-icon-picture-outline" tone="amber">
       <return-image-upload :combination-id="detail.combinationId || null" :images="detail.images || []"
         :adopted-flag="detail.adoptedFlag || ''"
@@ -44,6 +50,10 @@ import {
 } from "@/api/fx67ll/dortmund/returnCombination";
 import DortmundDetailDrawer from "@/views/fx67ll/dortmund/other/component/DortmundDetailDrawer/index";
 import DortmundDetailCard from "@/views/fx67ll/dortmund/other/component/DortmundDetailCard/index";
+import DortmundActualMetricsEditor
+  from "@/views/fx67ll/dortmund/other/component/DortmundActualMetricsEditor/index";
+import DortmundOddsStatisticsPanel
+  from "@/views/fx67ll/dortmund/other/component/DortmundOddsStatisticsPanel/index";
 import ReturnManualResult from "@/views/fx67ll/dortmund/return/components/ReturnManualResult/index";
 import ReturnAnalysisResult from "@/views/fx67ll/dortmund/return/components/ReturnAnalysisResult/index";
 import ReturnImageUpload from "@/views/fx67ll/dortmund/return/components/ReturnImageUpload/index";
@@ -52,7 +62,7 @@ export default {
   name: "DortmundReturnCombinationDetailDrawer",
   components: {
     DortmundDetailDrawer, DortmundDetailCard, ReturnManualResult, ReturnAnalysisResult,
-    ReturnImageUpload
+    ReturnImageUpload, DortmundActualMetricsEditor, DortmundOddsStatisticsPanel
   },
   props: {
     visible: { type: Boolean, default: false },
@@ -155,6 +165,10 @@ export default {
           this.loading = false;
         }
       });
+    },
+    // 实际执行数据保存后合并服务端返回值，与回报组合列表详情保持同一展示口径。
+    handleActualMetricsSaved(latest) {
+      this.detail = { ...this.detail, ...(latest || {}) };
     },
     // 详情内审核复用列表的采用/不采用接口，成功后刷新当前快照并通知上层刷新列表。
     submitReview(adoptedFlag) {

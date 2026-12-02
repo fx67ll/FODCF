@@ -1,6 +1,6 @@
 <template>
   <el-drawer :visible.sync="drawerVisible" title="比赛关联信息点" :size="drawerSize" direction="rtl" append-to-body
-    destroy-on-close custom-class="match-info-drawer" :wrapper-closable="false" @opened="handleOpened"
+    destroy-on-close custom-class="match-info-drawer dortmund-theme-drawer" :wrapper-closable="false" @opened="handleOpened"
     @closed="handleClosed">
     <div class="match-info-drawer-body">
       <div class="match-info-summary" v-if="match">

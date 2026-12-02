@@ -1,0 +1,72 @@
+/**
+ * 多特蒙德模块侧弹窗统一关闭按钮
+ * 抽屉挂载到 body，无法依赖页面 scoped 样式；通过 dortmund-theme-drawer 标记统一视觉与动效。
+ */
+.dortmund-theme-drawer.el-drawer {
+  .el-drawer__header {
+    padding-right: 64px;
+  }
+
+  .el-drawer__close-btn {
+    position: absolute;
+    top: 18px;
+    right: 20px;
+    display: grid;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    margin: 0;
+    color: #718078;
+    line-height: 1;
+    background: transparent;
+    border: 0;
+    border-radius: 10px;
+    transition: color .22s ease, background-color .22s ease,
+      box-shadow .22s ease, transform .28s cubic-bezier(.22, .8, .32, 1.2);
+    place-items: center;
+
+    [class^="el-icon-"] {
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    &:hover,
+    &:focus-visible {
+      color: #2ecc71;
+      background: rgba(46, 204, 113, .1);
+      box-shadow: 0 4px 12px rgba(46, 204, 113, .16);
+      transform: rotate(90deg) scale(1.04);
+    }
+
+    &:active {
+      transform: rotate(90deg) scale(.92);
+    }
+  }
+}
+
+@media (max-width: 768px) {
+  .dortmund-theme-drawer.el-drawer {
+    .el-drawer__header {
+      padding-right: 56px;
+    }
+
+    .el-drawer__close-btn {
+      top: 16px;
+      right: 16px;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dortmund-theme-drawer.el-drawer {
+    .el-drawer__close-btn {
+      transition: none;
+
+      &:hover,
+      &:focus-visible,
+      &:active {
+        transform: none;
+      }
+    }
+  }
+}

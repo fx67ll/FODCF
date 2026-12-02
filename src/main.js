@@ -9,6 +9,7 @@ import "@/assets/styles/index.scss"; // global css
 import "@/assets/styles/fx67ll.scss"; // fx67ll css
 import "@/assets/styles/dortmund-list.scss"; // 多特蒙德列表页统一样式
 import "@/assets/styles/dortmund-theme.scss"; // 多特蒙德模块主题按钮统一样式
+import "@/assets/styles/dortmund-drawer.scss"; // 多特蒙德模块侧弹窗统一关闭按钮
 import App from "./App";
 import store from "./store";
 import router from "./router";

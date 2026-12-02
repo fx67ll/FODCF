@@ -20,7 +20,20 @@
     </div>
 
     <el-drawer :visible.sync="drawerVisible" :title="drawerTitle" :size="drawerSize" direction="rtl" append-to-body
-      custom-class="team-option-drawer" destroy-on-close :wrapper-closable="false">
+      custom-class="team-option-drawer dortmund-theme-drawer" destroy-on-close :wrapper-closable="false" @closed="handleDrawerClosed">
+      <template slot="title">
+        <div class="team-option-heading">
+          <span class="team-option-heading-title">{{ drawerTitle }}</span>
+          <el-tooltip content="开启后，在同一页面再次打开本选择器会保留搜索关键字和分页；关闭后恢复初始展示。" placement="bottom"
+            :open-delay="250">
+            <label class="team-option-retain-control" :class="{ 'is-off': !retainDisplayState }">
+              <span>保留上次结果</span>
+              <el-switch v-model="retainDisplayState" active-color="#2ecc71" inactive-color="#b9c9c1"
+                @change="handleRetainDisplayStateChange" />
+            </label>
+          </el-tooltip>
+        </div>
+      </template>
       <div class="team-option-drawer-shell">
         <div class="team-option-guide">
           <span class="team-option-guide-icon">
@@ -134,11 +147,13 @@ import { getTeamOptions } from "@/api/fx67ll/dortmund/team";
 import {
   DORTMUND_LIMITS,
   DORTMUND_PAGINATION,
+  DORTMUND_PREFERENCE_KEYS,
   DORTMUND_TAG_SPLIT_PATTERN,
   TEAM_COUNTRY_OPTIONS,
   TEAM_TAG_FALLBACK_OPTIONS,
   TEAM_VENUE_FALLBACK_OPTIONS,
 } from "@/views/fx67ll/dortmund/other/config/moduleConfig";
+import { readBooleanPreference, writeBooleanPreference } from "@/utils/fx67ll/preferences";
 
 function normalizeTeamNames(item) {
   const raw = Array.isArray(item.teamNames) ? item.teamNames : (item.team ? [item.team] : []);
@@ -229,6 +244,9 @@ export default {
       remoteLoaded: false,
       customValue: "",
       draftValues: [],
+      retainDisplayState: readBooleanPreference(DORTMUND_PREFERENCE_KEYS.selectorRetainDisplayState, true),
+      hasRetainedDisplayState: false,
+      displayStateInitialized: false,
       viewportWidth: typeof window !== "undefined" ? window.innerWidth : 1440,
     };
   },
@@ -361,6 +379,12 @@ export default {
       window.removeEventListener("resize", this.handleResize);
     }
   },
+  deactivated() {
+    // 父页面被 keep-alive 停用时关闭侧弹窗并释放页面内保留态，避免跨路由复用旧筛选。
+    this.drawerVisible = false;
+    this.hasRetainedDisplayState = false;
+    this.displayStateInitialized = false;
+  },
   methods: {
     handleResize() {
       this.viewportWidth = window.innerWidth;
@@ -380,6 +404,7 @@ export default {
           }
           // 空响应也视为合法结果；内置目录仍在 options 中兜底。
           this.remoteLoaded = true;
+          this.displayStateInitialized = true;
         })
         .catch(() => {
           // 接口失败时保留内置选项，避免表单不可用。
@@ -392,13 +417,30 @@ export default {
     },
     openDrawer() {
       if (this.disabled) return;
+      this.retainDisplayState = readBooleanPreference(DORTMUND_PREFERENCE_KEYS.selectorRetainDisplayState, true);
+      const retainCurrentDisplay = this.retainDisplayState && this.hasRetainedDisplayState;
+      if (!retainCurrentDisplay) {
+        this.keyword = "";
+        this.appliedKeyword = "";
+        this.pageNum = 1;
+        this.pageSize = DORTMUND_PAGINATION.selectorPageSize;
+        // 远程选项已成功加载时，本次打开即具备可保留的完整展示状态；否则等待 loadOptions 成功后再置位。
+        this.displayStateInitialized = this.remoteLoaded;
+      }
       this.draftValues = [...this.selectedValues];
-      this.keyword = "";
-      this.appliedKeyword = "";
       this.customValue = "";
-      this.pageNum = 1;
       this.drawerVisible = true;
       if (!this.remoteLoaded) this.loadOptions();
+    },
+    handleDrawerClosed() {
+      this.hasRetainedDisplayState = this.retainDisplayState && this.displayStateInitialized;
+    },
+    handleRetainDisplayStateChange(enabled) {
+      writeBooleanPreference(DORTMUND_PREFERENCE_KEYS.selectorRetainDisplayState, enabled);
+      if (!enabled) {
+        this.hasRetainedDisplayState = false;
+        this.displayStateInitialized = false;
+      }
     },
     applySearch() {
       this.appliedKeyword = this.keyword.trim();
@@ -494,6 +536,49 @@ export default {
   display: block;
   width: 100%;
   min-width: 0;
+}
+
+.team-option-heading {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  min-width: 0;
+}
+
+.team-option-heading-title {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team-option-retain-control {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 7px;
+  align-items: center;
+  padding: 3px 8px 3px 9px;
+  color: #2d6f4a;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  background: #f2fbf6;
+  border: 1px solid #d8ece1;
+  border-radius: 999px;
+  transition: color .2s ease, background-color .2s ease, border-color .2s ease, box-shadow .2s ease;
+
+  &:hover {
+    background: #fff;
+    border-color: #bfe2cd;
+    box-shadow: 0 4px 12px rgba(46, 204, 113, .09);
+  }
+
+  &.is-off {
+    color: #8a7a53;
+    background: #fbf8ef;
+    border-color: #eadfc4;
+  }
 }
 
 .team-option-trigger {
@@ -1094,7 +1179,7 @@ export default {
   box-shadow: -12px 0 36px rgba(31, 61, 46, 0.16);
 
   .el-drawer__header {
-    padding: 18px 20px 15px;
+    padding: 18px 64px 15px 20px;
     margin-bottom: 0;
     font-weight: 700;
     color: #26362f;
@@ -1117,7 +1202,7 @@ export default {
     border-radius: 0;
 
     .el-drawer__header {
-      padding: 16px 14px 13px;
+      padding: 16px 56px 13px 14px;
     }
   }
 }

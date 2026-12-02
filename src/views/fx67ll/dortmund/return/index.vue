@@ -340,7 +340,7 @@
     </dortmund-detail-drawer>
 
     <el-drawer :visible.sync="historyVisible" title="回报组合历史批次" size="1044px" append-to-body destroy-on-close
-      custom-class="return-drawer return-history-drawer" :wrapper-closable="false" @opened="handleBatchQuery">
+      custom-class="return-drawer return-history-drawer dortmund-theme-drawer" :wrapper-closable="false" @opened="handleBatchQuery">
       <template slot="title">
         <div class="return-drawer-heading">
           <div class="return-drawer-heading-icon"><i class="el-icon-time"></i></div>
@@ -459,7 +459,7 @@
     </el-drawer>
 
     <el-drawer :visible.sync="orphanImageVisible" title="孤儿图片清理" size="980px" append-to-body destroy-on-close
-      custom-class="return-drawer return-orphan-drawer" :wrapper-closable="false" @opened="initializeOrphanQuery">
+      custom-class="return-drawer return-orphan-drawer dortmund-theme-drawer" :wrapper-closable="false" @opened="initializeOrphanQuery">
       <template slot="title">
         <div class="return-drawer-heading">
           <div class="return-drawer-heading-icon is-amber"><i class="el-icon-delete"></i></div>
@@ -547,7 +547,7 @@
 
     <!-- 异步任务监控：仅具备监控查询权限时显示，按需轮询并在抽屉关闭后立即停止额外查询。 -->
     <el-drawer :visible.sync="asyncMonitorVisible" title="异步任务监控" size="1080px" append-to-body destroy-on-close
-      custom-class="return-drawer return-monitor-drawer" :wrapper-closable="false" @opened="startAsyncMonitorPolling"
+      custom-class="return-drawer return-monitor-drawer dortmund-theme-drawer" :wrapper-closable="false" @opened="startAsyncMonitorPolling"
       @closed="stopAsyncMonitorPolling">
       <template slot="title">
         <div class="return-drawer-heading">
@@ -563,8 +563,16 @@
             <span class="return-drawer-chip" :class="{ 'is-refreshing': asyncMonitorLoading }">
               更新于 {{ asyncMonitorRefreshLabel }}
             </span>
+            <el-tooltip content="开启后每 20 秒自动更新监控数据；关闭后打开监控或点击刷新时查询一次。设置会保存在本机浏览器。"
+              placement="bottom" :open-delay="250">
+              <div class="async-monitor-polling-control" :class="{ 'is-off': !asyncMonitorAutoPolling }">
+                <span>自动刷新</span>
+                <el-switch v-model="asyncMonitorAutoPolling" active-color="#2ecc71" inactive-color="#b9c9c1"
+                  @change="handleAsyncMonitorAutoPollingChange" />
+              </div>
+            </el-tooltip>
             <el-button size="mini" type="success" plain icon="el-icon-refresh" :loading="asyncMonitorLoading"
-              @click="refreshAsyncMonitor(false)">刷新</el-button>
+              @click="refreshAsyncMonitor(true, true)">刷新</el-button>
             <el-button v-hasPermi="['dortmund:return:monitor:cleanup']" size="mini" type="danger" plain
               icon="el-icon-delete" :loading="asyncMonitorCleanupLoading"
               @click="handleAsyncMonitorCleanup">清理异常</el-button>
@@ -709,7 +717,7 @@
       <dortmund-detail-card v-if="hasImageQueryPermission" title="组合图片" icon="el-icon-picture-outline" tone="amber">
         <return-image-upload :combination-id="combinationDetail.combinationId || null"
           :images="combinationDetail.images || []" :adopted-flag="combinationDetail.adoptedFlag || ''"
-          :plan-linked="Boolean(combinationDetail.planLinked)" :can-upload="hasImageUploadPermission"
+          :can-upload="hasImageUploadPermission"
           @changed="refreshCombinationDetail(false)" />
       </dortmund-detail-card>
 
@@ -741,6 +749,7 @@
 
 <script>
 import { formatMoneyDisplay } from "@/utils/fx67ll/utils";
+import { calculateBackoffDelay, readBooleanPreference, writeBooleanPreference } from "@/utils/fx67ll/preferences";
 import { checkPermi } from "@/utils/common/permission";
 import { getMatch } from "@/api/fx67ll/dortmund/match";
 import {
@@ -780,6 +789,8 @@ import ReturnManualResult from "./components/ReturnManualResult/index";
 import {
   DORTMUND_DISPLAY_FORMAT,
   DORTMUND_PAGINATION,
+  DORTMUND_PREFERENCE_KEYS,
+  DORTMUND_RETURN_POLLING,
   DORTMUND_RETURN_VERIFICATION_STATUS,
   formatPreferenceDimensionSummary,
   getReturnVerificationOption,
@@ -787,6 +798,12 @@ import {
 } from "@/views/fx67ll/dortmund/other/config/moduleConfig";
 
 import { formatAuditActor } from "@/views/fx67ll/dortmund/other/utils/audit";
+
+const MONITOR_POLL_INTERVAL_MS = DORTMUND_RETURN_POLLING.monitorIntervalMs;
+const MONITOR_POLL_BACKOFF_MULTIPLIER = DORTMUND_RETURN_POLLING.backoffMultiplier;
+const MAX_MONITOR_POLL_BACKOFF_MS = DORTMUND_RETURN_POLLING.maxBackoffMs;
+const MONITOR_POLLING_CACHE_KEY = DORTMUND_PREFERENCE_KEYS.monitorAutoPolling;
+
 export default {
   name: "DortmundReturnCombination",
   dicts: ["fx67ll_dortmund_odds_type", "fx67ll_ai_analysis_status"],
@@ -865,6 +882,10 @@ export default {
       asyncMonitorVisible: false,
       asyncMonitorLoading: false,
       asyncMonitorPollingTimer: null,
+      asyncMonitorErrorCount: 0,
+      asyncMonitorRequestPromise: null,
+      asyncMonitorAutoPolling: readBooleanPreference(MONITOR_POLLING_CACHE_KEY, true),
+      isPageActive: true,
       asyncMonitor: {},
       asyncMonitorCleanupLoading: false,
       asyncMonitorCleanupResult: null,
@@ -1000,12 +1021,31 @@ export default {
     this.initializeCombinationMatchFromRoute();
     this.getCombinationList();
   },
+  mounted() {
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", this.handleReturnPageVisibilityChange);
+    }
+  },
+  activated() {
+    this.isPageActive = true;
+  },
+  deactivated() {
+    // 父页面被 keep-alive 缓存时关闭监控并停止轮询，返回页面后由用户重新打开并查询最新快照。
+    this.isPageActive = false;
+    this.asyncMonitorVisible = false;
+    this.stopAsyncMonitorPolling();
+  },
   beforeDestroy() {
+    this.isPageActive = false;
+    this.asyncMonitorVisible = false;
     if (this.combinationFilterTimer) {
       clearTimeout(this.combinationFilterTimer);
       this.combinationFilterTimer = null;
     }
     this.stopAsyncMonitorPolling();
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", this.handleReturnPageVisibilityChange);
+    }
   },
   methods: {
     // 空用户名来自第三方导入或历史数据，统一标注来源，避免列表审计列为空。
@@ -1097,33 +1137,100 @@ export default {
       const classes = { P: "is-planning", R: "is-retrieving", S: "is-ready", F: "is-failed" };
       return classes[value] || "is-idle";
     },
-    // 轮询只在监控抽屉打开时运行，静默刷新失败时保留上一次快照。
-    refreshAsyncMonitor(showLoading = true) {
-      if (this.asyncMonitorLoading) {
-        return Promise.resolve();
+    getMonitorBackoffDelay() {
+      return calculateBackoffDelay(MONITOR_POLL_INTERVAL_MS, this.asyncMonitorErrorCount,
+        MAX_MONITOR_POLL_BACKOFF_MS, MONITOR_POLL_BACKOFF_MULTIPLIER);
+    },
+    // 轮询只在监控抽屉打开且自动刷新开启时运行；静默刷新失败时保留上一次快照并按失败次数退避。
+    refreshAsyncMonitor(showLoading = true, manualRefresh = false) {
+      // 静默轮询不会打开加载态，请求互斥必须以在途 Promise 为准，避免手动刷新叠加第二次查询。
+      if (this.asyncMonitorRequestPromise) {
+        return this.asyncMonitorRequestPromise;
       }
       this.asyncMonitorLoading = showLoading;
       const snapshot = this.asyncMonitor || {};
-      return getReturnAsyncMonitor({ limit: 50 }).then((response) => {
+      const request = getReturnAsyncMonitor({ limit: 50 }).then((response) => {
         this.asyncMonitor = { ...snapshot, ...((response && response.data) || {}) };
+        this.asyncMonitorErrorCount = 0;
+        return true;
       }).catch(() => {
+        this.asyncMonitorErrorCount += 1;
+        if (manualRefresh) {
+          this.$modal.msgWarning("异步任务监控刷新失败，请稍后重试");
+        }
+        return false;
       }).finally(() => {
         this.asyncMonitorLoading = false;
+        this.asyncMonitorRequestPromise = null;
       });
+      this.asyncMonitorRequestPromise = request;
+      return request;
     },
     startAsyncMonitorPolling() {
-      this.refreshAsyncMonitor(false);
       this.stopAsyncMonitorPolling();
-      this.asyncMonitorPollingTimer = setInterval(() => {
-        if (!document.hidden) {
-          this.refreshAsyncMonitor(false);
-        }
-      }, 20000);
+      if (!this.isPageActive || !this.asyncMonitorVisible) {
+        return;
+      }
+      this.asyncMonitorErrorCount = 0;
+      // 关闭自动刷新仍保留打开监控时的一次性查询，便于用户看到当前快照；之后只响应手动刷新。
+      if (!this.asyncMonitorAutoPolling) {
+        this.refreshAsyncMonitor(true);
+        return;
+      }
+      this.runAsyncMonitorPoll();
+    },
+    runAsyncMonitorPoll() {
+      if (!this.isPageActive || !this.asyncMonitorVisible || !this.asyncMonitorAutoPolling) {
+        return;
+      }
+      if (typeof document !== "undefined" && document.hidden) {
+        return;
+      }
+      if (this.asyncMonitorRequestPromise) {
+        this.asyncMonitorRequestPromise.then(() => this.scheduleAsyncMonitorPoll());
+        return;
+      }
+      this.refreshAsyncMonitor(false).then(() => this.scheduleAsyncMonitorPoll());
+    },
+    scheduleAsyncMonitorPoll(delayMs = null) {
+      this.stopAsyncMonitorPolling();
+      if (!this.isPageActive || !this.asyncMonitorVisible || !this.asyncMonitorAutoPolling) {
+        return;
+      }
+      if (typeof document !== "undefined" && document.hidden) {
+        return;
+      }
+      const nextDelay = delayMs === null ? this.getMonitorBackoffDelay() : delayMs;
+      this.asyncMonitorPollingTimer = setTimeout(() => {
+        this.asyncMonitorPollingTimer = null;
+        this.runAsyncMonitorPoll();
+      }, nextDelay);
     },
     stopAsyncMonitorPolling() {
       if (this.asyncMonitorPollingTimer) {
-        clearInterval(this.asyncMonitorPollingTimer);
+        clearTimeout(this.asyncMonitorPollingTimer);
         this.asyncMonitorPollingTimer = null;
+      }
+    },
+    handleAsyncMonitorAutoPollingChange(enabled) {
+      writeBooleanPreference(MONITOR_POLLING_CACHE_KEY, enabled);
+      this.asyncMonitorErrorCount = 0;
+      if (enabled && this.isPageActive && this.asyncMonitorVisible) {
+        this.startAsyncMonitorPolling();
+        return;
+      }
+      this.stopAsyncMonitorPolling();
+    },
+    handleReturnPageVisibilityChange() {
+      if (typeof document === "undefined") {
+        return;
+      }
+      if (document.hidden) {
+        this.stopAsyncMonitorPolling();
+        return;
+      }
+      if (this.isPageActive && this.asyncMonitorVisible && this.asyncMonitorAutoPolling) {
+        this.startAsyncMonitorPolling();
       }
     },
     handleStopAsyncTask(row) {
@@ -2255,16 +2362,11 @@ export default {
   font-weight: 700;
   line-height: 1.2;
   border-radius: 8px;
-  transition: color .18s ease, background-color .18s ease, box-shadow .18s ease, transform .18s ease;
+  transition: color .18s ease, background-color .18s ease, box-shadow .18s ease;
 
   &:hover {
     background: #e9f9f0;
     box-shadow: 0 4px 10px rgba(46, 204, 113, .14);
-    transform: translateY(-1px);
-  }
-
-  &:active {
-    transform: scale(.94);
   }
 
   &.is-empty {
@@ -3326,6 +3428,36 @@ export default {
   }
 }
 
+.async-monitor-polling-control {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  padding: 4px 8px 4px 9px;
+  color: #2d6f4a;
+  background: #f2fbf6;
+  border: 1px solid #d8ece1;
+  border-radius: 999px;
+  transition: color .2s ease, background-color .2s ease, border-color .2s ease, box-shadow .2s ease;
+
+  &:hover {
+    background: #fff;
+    border-color: #bfe2cd;
+    box-shadow: 0 4px 12px rgba(46, 204, 113, .09);
+  }
+
+  > span {
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  &.is-off {
+    color: #8a7a53;
+    background: #fbf8ef;
+    border-color: #eadfc4;
+  }
+}
+
 @keyframes returnDrawerHeadingIn {
   from {
     opacity: 0;
@@ -3351,6 +3483,10 @@ export default {
 
   .return-drawer-heading-tools {
     .return-drawer-chip {
+      display: none;
+    }
+
+    .async-monitor-polling-control > span {
       display: none;
     }
   }

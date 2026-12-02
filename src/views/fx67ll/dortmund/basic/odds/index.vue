@@ -49,7 +49,7 @@
         <div class="dl-toolbar">
           <div class="dl-toolbar-actions">
             <el-button type="primary" plain icon="el-icon-plus" size="mini" @click="handleAdd"
-              v-hasPermi="['dortmund:odds:add']">补充录入</el-button>
+              v-hasPermi="['dortmund:odds:add']">补充录入倍率</el-button>
             <dortmund-export-menu title="倍率记录" endpoint="/dortmund/odds/export" :params="queryParams"
               permission="dortmund:odds:export" file-prefix="dortmund-odds" />
           </div>

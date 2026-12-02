@@ -222,17 +222,34 @@ export const DORTMUND_RETURN_CONFIG = Object.freeze({
   minCombinationMatches: 1,
   maxCombinationMatches: 8,
   maxAutoParsedCandidates: 50,
+  // 自动AI候选数量：弹性模式沿用1至10条，固定模式由用户指定必须返回的条数。
+  minAiCandidates: 1,
+  defaultAiCandidateCount: 5,
   maxPersistedCandidates: 10,
   maxManualCandidates: 10,
   maxBatchAdoptCount: 100,
   maxBusinessAmount: DORTMUND_NUMERIC.maxBusinessAmount,
 });
 
-/** 回报组合页面轮询：3 秒 × 1400 次覆盖交叉复核最低 2985 秒租约，并留出终止写入与网络重试余量。 */
+/**
+ * 回报组合页面轮询：详情 3 秒 × 1400 次覆盖交叉复核最低 2985 秒租约；
+ * 摘要与监控使用较低频率。连续失败按 2 倍退避并封顶 60 秒，成功后恢复基础周期。
+ */
 export const DORTMUND_RETURN_POLLING = Object.freeze({
   intervalMs: 3000,
+  summaryIntervalMs: 10000,
+  monitorIntervalMs: 20000,
   maxCount: 1400,
   maxConsecutiveErrors: 5,
+  backoffMultiplier: 2,
+  maxBackoffMs: 60000,
+});
+
+/** 允许用户长期保存的页面偏好键；清理浏览器站点数据后恢复默认值。 */
+export const DORTMUND_PREFERENCE_KEYS = Object.freeze({
+  analysisAutoPolling: "dortmund.return.analysis.autoPolling",
+  monitorAutoPolling: "dortmund.return.monitor.autoPolling",
+  selectorRetainDisplayState: "dortmund.selection.retainDisplayState",
 });
 
 /** 人工 AI 1.0 交换契约与导入边界。 */
@@ -277,6 +294,41 @@ export const DORTMUND_PREDEFINED_BUSINESS_OBJECTIVES = Object.freeze([
   "分析结论和候选不得承诺收益、保本或必然命中，不得以确定性措辞掩盖不确定性；所有关键风险、反向证据和取舍理由必须如实披露。",
   "预定义目标、input.supplementaryObjectives与input.preferenceDimensions均为强制约束；补充目标只能追加本次分析意图，不得覆盖、删除、替换或弱化任一预定义目标；组合偏好不得突破1至8场、有效倍率、风险冲突和金额复算边界。",
 ]);
+
+/**
+ * 判断文本是否为候选数量预定义目标。
+ * 该文本会根据弹性或固定候选数量动态改写，因此冲突校验不能只比较某一版全文。
+ */
+export function isDortmundCandidateCountObjective(value) {
+  const text = String(value == null ? "" : value).trim();
+  return text.startsWith("本次必须输出") && text.includes("条候选");
+}
+
+/**
+ * 按当前候选数量口径生成预定义业务目标副本。
+ * 后端接口返回的权威列表优先；接口异常时使用本地兜底。固定模式只替换候选数量目标中的数量短语，
+ * 其余约束、顺序和风险分散要求保持不变；null 或非法数量恢复为1至10条弹性口径。
+ */
+export function buildDortmundPredefinedBusinessObjectives(baseObjectives, candidateCount) {
+  const source = Array.isArray(baseObjectives) && baseObjectives.length
+    ? baseObjectives : DORTMUND_PREDEFINED_BUSINESS_OBJECTIVES;
+  const count = Number(candidateCount);
+  const fixed = Number.isInteger(count)
+    && count >= DORTMUND_RETURN_CONFIG.minAiCandidates
+    && count <= DORTMUND_RETURN_CONFIG.maxPersistedCandidates;
+  const countPhrase = fixed
+    ? `${count}条候选（不得少于或多于${count}条）`
+    : `1至${DORTMUND_RETURN_CONFIG.maxPersistedCandidates}条候选`;
+  let replaced = false;
+  return source.map((item) => {
+    const text = String(item == null ? "" : item).trim();
+    if (!replaced && isDortmundCandidateCountObjective(text)) {
+      replaced = true;
+      return text.replace(/^本次必须输出[^，]+条候选(?:（[^）]*）)?/, `本次必须输出${countPhrase}`);
+    }
+    return text;
+  }).filter(Boolean);
+}
 
 /** 业务目标去重键：忽略大小写、连续空白和首尾空白，避免同义录入绕过前端提示。 */
 export function normalizeDortmundObjectiveText(value) {

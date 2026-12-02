@@ -173,27 +173,9 @@ $dl-theme: var(--current-color, #2ecc71);
       box-shadow: 0 0 0 3px rgba(46, 204, 113, 0.14);
     }
 
-    /* 搜索 / 重置 / 高级搜索 */
+    /* 标准列表按钮使用 8px 圆角，不恢复悬停位移。 */
     .el-button {
       border-radius: 8px;
-      transition: transform 0.2s ease, box-shadow 0.2s ease,
-        background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
-
-      &:hover {
-        transform: translateY(-1px);
-      }
-
-      &:active {
-        transform: scale(0.96);
-      }
-    }
-
-    .el-button--primary {
-      box-shadow: 0 4px 10px rgba(46, 204, 113, 0.28);
-
-      &:hover {
-        box-shadow: 0 6px 14px rgba(46, 204, 113, 0.38);
-      }
     }
 
     .el-button.dl-more-btn {
@@ -245,20 +227,13 @@ $dl-theme: var(--current-color, #2ecc71);
     gap: 12px;
   }
 
-  .dl-toolbar .el-button {
+  .dl-toolbar .el-button:not(.info-add-entry) {
     margin-left: 0;
     border-radius: 8px;
-    transition: transform 0.2s ease, box-shadow 0.2s ease,
-      background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  }
 
-    &:not(.is-disabled):hover {
-      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
-      transform: translateY(-2px);
-    }
-
-    &:not(.is-disabled):active {
-      transform: scale(0.95);
-    }
+  .dl-toolbar .el-button.info-add-entry {
+    margin-left: 0;
   }
 
   /* 已选数量胶囊 */
@@ -388,11 +363,10 @@ $dl-theme: var(--current-color, #2ecc71);
       .fixed-width .el-button--mini {
         padding: 4px 6px;
         margin-left: 2px;
-        border-radius: 6px;
-        transition: background-color 0.2s ease, transform 0.2s ease;
+        border-radius: 8px;
+        transition: background-color 0.2s ease;
 
         &:hover {
-          transform: translateY(-1px);
           @include dl-tint(10%, #e7f8ee);
         }
       }

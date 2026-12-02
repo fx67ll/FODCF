@@ -264,6 +264,7 @@ export default {
   flex-wrap: nowrap;
   gap: 8px;
   align-items: center;
+  margin-left: auto;
 
   .el-button {
     display: inline-flex;

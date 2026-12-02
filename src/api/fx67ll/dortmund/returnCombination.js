@@ -14,10 +14,14 @@ function createInvalidIdError(message) {
 }
 
 // 查询后端预定义回报组合业务目标（只读，用于分析页固定约束提示）
-export function getReturnBusinessObjectives() {
+// candidateCount为空表示弹性数量；固定模式下后端会把候选数量目标改写为同一数量，避免提示与实际请求冲突。
+export function getReturnBusinessObjectives(candidateCount) {
+  const count = Number(candidateCount);
+  const params = Number.isInteger(count) && count > 0 ? { candidateCount: count } : {};
   return request({
     url: "/dortmund/return/business-objectives",
     method: "get",
+    params,
     // 预定义目标是页面提示的增强信息，接口不可用时使用本地兜底，不打断用户填写分析条件。
     silentError: true,
   });

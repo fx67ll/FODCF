@@ -2,6 +2,19 @@
   <el-drawer :visible.sync="drawerVisible" :title="title" direction="rtl" :size="drawerSize" append-to-body
     :custom-class="drawerClass" destroy-on-close :wrapper-closable="false" @open="handleOpen" @opened="handleOpened"
     @closed="handleClosed">
+    <template slot="title">
+      <div class="list-selector-heading">
+        <span class="list-selector-heading-title">{{ title }}</span>
+        <el-tooltip content="开启后，在同一页面再次打开本选择器会保留筛选条件、分页和列表结果；父页面关闭后自动释放。"
+          placement="bottom" :open-delay="250">
+          <label class="list-selector-retain-control" :class="{ 'is-off': !retainDisplayState }">
+            <span>保留上次结果</span>
+            <el-switch v-model="retainDisplayState" active-color="#2ecc71" inactive-color="#b9c9c1"
+              @change="handleRetainDisplayStateChange" />
+          </label>
+        </el-tooltip>
+      </div>
+    </template>
     <div class="list-selector-shell">
       <div class="list-selector-content">
         <div class="list-selector-guide">
@@ -119,6 +132,10 @@
 </template>
 
 <script>
+import { readBooleanPreference, writeBooleanPreference } from "@/utils/fx67ll/preferences";
+
+const RETAIN_DISPLAY_STATE_KEY = "dortmund.selection.retainDisplayState";
+
 export default {
   name: "ListSelectorModal",
   props: {
@@ -228,11 +245,14 @@ export default {
       tableResizeObserver: null,
       autoSearchTimer: null,
       autoSearchSuppressed: false,
+      retainDisplayState: readBooleanPreference(RETAIN_DISPLAY_STATE_KEY, true),
+      hasRetainedDisplayState: false,
+      displayStateInitialized: false,
     };
   },
   computed: {
     drawerClass() {
-      return `list-selector-drawer${this.shifted ? " is-shifted" : ""}`;
+      return `list-selector-drawer dortmund-theme-drawer${this.shifted ? " is-shifted" : ""}`;
     },
     // type=slot 仍初始化 searchForm，但具体控件由业务侧 search 插槽渲染。
     visibleSearchFields() {
@@ -294,6 +314,12 @@ export default {
       window.removeEventListener("resize", this.handleViewportResize);
     }
   },
+  deactivated() {
+    // 父页面被 keep-alive 停用时视为离开当前页面，保留结果不能跨页面实例继续生效。
+    this.drawerVisible = false;
+    this.hasRetainedDisplayState = false;
+    this.displayStateInitialized = false;
+  },
   methods: {
     buildSearchForm() {
       return (this.searchFields || []).reduce((result, field) => {
@@ -304,11 +330,16 @@ export default {
       }, {});
     },
     handleOpen() {
+      this.retainDisplayState = readBooleanPreference(RETAIN_DISPLAY_STATE_KEY, true);
       this.suppressAutoSearchOnce();
       this.handleViewportResize();
-      this.pageNum = 1;
-      this.internalPageSize = this.pageSize;
-      this.searchForm = this.buildSearchForm();
+      const retainCurrentDisplay = this.retainDisplayState && this.hasRetainedDisplayState;
+      if (!retainCurrentDisplay) {
+        this.pageNum = 1;
+        this.internalPageSize = this.pageSize;
+        this.searchForm = this.buildSearchForm();
+        this.displayStateInitialized = false;
+      }
       const selectedMap = new Map();
       (this.selectedItems || []).filter(Boolean).forEach((row) => {
         const rowId = row[this.valueKey];
@@ -321,20 +352,26 @@ export default {
         this.selectedRows = this.selectedRows.slice(0, this.maxCount);
         this.$modal.msgWarning(`最多只能选择 ${this.maxCount} 项，已保留前 ${this.maxCount} 项`);
       }
-      this.loadError = false;
-      this.loadRows();
+      if (!retainCurrentDisplay) {
+        this.loadError = false;
+        this.loadRows();
+      }
       this.scheduleTableMeasure();
     },
     handleClosed() {
+      // 关闭时仍有请求在途会丢弃旧请求结果，此时不得把半完成状态标记为可复用。
+      const hasPendingLoad = this.loading;
       this.requestSerial += 1;
       this.loading = false;
       this.clearAutoSearchTimer();
       this.autoSearchSuppressed = false;
       this.disconnectTableResizeObserver();
+      this.hasRetainedDisplayState = this.retainDisplayState && this.displayStateInitialized && !hasPendingLoad;
     },
     handleOpened() {
       this.connectTableResizeObserver();
       this.scheduleTableMeasure();
+      this.syncTableSelection();
     },
     connectTableResizeObserver() {
       this.disconnectTableResizeObserver();
@@ -415,6 +452,7 @@ export default {
         this.total = Array.isArray(payload)
           ? payload.length
           : (payload && Number(payload.total)) || this.rows.length;
+        this.displayStateInitialized = true;
         this.syncTableSelection();
         this.scheduleTableMeasure();
       }).catch(() => {
@@ -423,6 +461,9 @@ export default {
         }
         this.rows = [];
         this.total = 0;
+        // 查询失败后不得把失败结果标记为可复用，否则重新打开会跳过必要的自动重查。
+        this.displayStateInitialized = false;
+        this.hasRetainedDisplayState = false;
         this.loadError = true;
       }).finally(() => {
         if (requestSerial === this.requestSerial) {
@@ -450,6 +491,13 @@ export default {
       if (this.autoSearchTimer) {
         clearTimeout(this.autoSearchTimer);
         this.autoSearchTimer = null;
+      }
+    },
+    handleRetainDisplayStateChange(enabled) {
+      writeBooleanPreference(RETAIN_DISPLAY_STATE_KEY, enabled);
+      if (!enabled) {
+        this.hasRetainedDisplayState = false;
+        this.displayStateInitialized = false;
       }
     },
     // 打开与重置会程序化替换筛选对象，跳过该次深度监听，避免和显式加载重复请求。
@@ -623,6 +671,56 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+.list-selector-heading {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-width: 0;
+}
+
+.list-selector-heading-title {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
+  color: #26362f;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list-selector-retain-control {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 7px;
+  align-items: center;
+  padding: 4px 8px 4px 9px;
+  color: #2d6f4a;
+  cursor: default;
+  background: #f2fbf6;
+  border: 1px solid #d8ece1;
+  border-radius: 999px;
+  transition: color .2s ease, background-color .2s ease, border-color .2s ease, box-shadow .2s ease;
+
+  span {
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  &:hover {
+    background: #fff;
+    border-color: #bfe2cd;
+    box-shadow: 0 4px 12px rgba(46, 204, 113, .09);
+  }
+
+  &.is-off {
+    color: #8a7a53;
+    background: #fbf8ef;
+    border-color: #eadfc4;
+  }
+}
+
 .list-selector-shell {
   --selector-theme: var(--current-color, #2ecc71);
   display: flex;
@@ -1035,6 +1133,18 @@ export default {
     width: 100%;
   }
 
+  .list-selector-heading {
+    gap: 8px;
+  }
+
+  .list-selector-retain-control {
+    padding-right: 6px;
+
+    span {
+      display: none;
+    }
+  }
+
   .list-selector-footer-summary {
     display: none;
   }
@@ -1112,7 +1222,7 @@ export default {
   }
 
   .el-drawer__header {
-    padding: 18px 22px 15px;
+    padding: 18px 64px 15px 22px;
     margin-bottom: 0;
     color: #26362f;
     font-weight: 700;
@@ -1133,7 +1243,7 @@ export default {
     }
 
     .el-drawer__header {
-      padding: 16px 14px 13px;
+      padding: 16px 56px 13px 14px;
     }
   }
 }

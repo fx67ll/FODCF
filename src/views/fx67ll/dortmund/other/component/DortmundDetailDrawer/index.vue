@@ -118,7 +118,7 @@ export default {
     },
     drawerClass() {
       const levelClass = `dortmund-detail-level-${this.normalizedLevel}`;
-      return `dortmund-detail-drawer ${levelClass}${this.shifted ? ' is-shifted' : ''}`;
+      return `dortmund-detail-drawer dortmund-theme-drawer ${levelClass}${this.shifted ? ' is-shifted' : ''}`;
     },
   },
   methods: {
@@ -244,21 +244,35 @@ export default {
 }
 
 .dortmund-detail-close {
-  flex: 0 0 28px;
-  width: 28px;
-  height: 28px;
+  display: grid;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   margin: 0;
-  color: #75817b;
+  color: #718078;
   cursor: pointer;
   background: transparent;
   border: 0;
-  border-radius: 8px;
-  transition: color .16s ease, background-color .16s ease;
+  border-radius: 10px;
+  transition: color .22s ease, background-color .22s ease,
+    box-shadow .22s ease, transform .28s cubic-bezier(.22, .8, .32, 1.2);
+  place-items: center;
 
-  &:hover {
-    color: #384940;
-    background: #f2f5f3;
+  ::v-deep i {
+    font-size: 20px;
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: #2ecc71;
+    background: rgba(46, 204, 113, .1);
+    box-shadow: 0 4px 12px rgba(46, 204, 113, .16);
+    transform: rotate(90deg) scale(1.04);
+  }
+
+  &:active {
+    transform: rotate(90deg) scale(.92);
   }
 }
 

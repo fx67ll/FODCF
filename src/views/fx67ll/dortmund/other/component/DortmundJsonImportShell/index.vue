@@ -24,19 +24,23 @@
               <p>{{ introDescription }}</p>
             </div>
             <div class="json-import-intro-actions">
-              <slot name="template-action" :disabled="importing">
-                <el-button size="mini" class="json-import-tool-btn is-template" type="primary" plain
-                  icon="el-icon-download" :disabled="importing" @click="$emit('download-template')">下载 JSON
-                  模板</el-button>
-              </slot>
-              <slot v-if="hasPrompt" name="prompt-action" :disabled="importing">
-                <el-button size="mini" class="json-import-tool-btn is-prompt" type="success" plain icon="el-icon-view"
-                  :disabled="importing" @click="$emit('show-prompt')">查看 AI 采集提示词</el-button>
-              </slot>
-              <slot name="format-action" :disabled="importing">
-                <el-button size="mini" class="json-import-tool-btn is-format" type="warning" plain
-                  icon="el-icon-tickets" :disabled="importing" @click="$emit('show-format')">字段格式说明</el-button>
-              </slot>
+              <!-- 比赛导入需要先选类型再展示三个动作，单独提供自定义动作槽；信息点导入继续使用默认按钮。 -->
+              <slot v-if="$slots['custom-actions']" name="custom-actions" :disabled="importing"></slot>
+              <template v-else>
+                <slot name="template-action" :disabled="importing">
+                  <el-button size="mini" class="json-import-tool-btn is-template" type="primary" plain
+                    icon="el-icon-download" :disabled="importing" @click="$emit('download-template')">下载 JSON
+                    模板</el-button>
+                </slot>
+                <slot v-if="hasPrompt" name="prompt-action" :disabled="importing">
+                  <el-button size="mini" class="json-import-tool-btn is-prompt" type="success" plain icon="el-icon-view"
+                    :disabled="importing" @click="$emit('show-prompt')">查看 AI 采集提示词</el-button>
+                </slot>
+                <slot name="format-action" :disabled="importing">
+                  <el-button size="mini" class="json-import-tool-btn is-format" type="warning" plain
+                    icon="el-icon-tickets" :disabled="importing" @click="$emit('show-format')">字段格式说明</el-button>
+                </slot>
+              </template>
             </div>
           </section>
 

@@ -75,6 +75,8 @@
     <dortmund-detail-drawer :visible.sync="workflowVisible" title="自由发电机计划 · 全流程" subtitle="从数据基石到运行观测，点击已上线节点可直达对应业务页面"
       icon="el-icon-share" tone="green" size="1180px" feature="workflow">
       <div class="workflow-drawer-panel">
+        <span class="workflow-drawer-orb is-first" aria-hidden="true"></span>
+        <span class="workflow-drawer-orb is-second" aria-hidden="true"></span>
         <div class="workflow-drawer-hero">
           <span class="workflow-drawer-mark"><i class="el-icon-share"></i></span>
           <div class="workflow-drawer-copy">
@@ -92,8 +94,14 @@
           <span><i class="workflow-legend-dot is-todo"></i>后续阶段 {{ todoNodeCount }} 个</span>
           <span class="workflow-drawer-tip"><i class="el-icon-info"></i>点击已上线节点，侧弹窗会保留为可返回的上下文</span>
         </div>
-        <workflow-timeline :stages="workflowStages" :progress-percent="progressPercent"
-          @navigate="handleWorkflowNavigate" />
+        <div class="workflow-drawer-canvas">
+          <div class="workflow-drawer-canvas-head">
+            <span><i class="el-icon-guide"></i>阶段交付时间轴</span>
+            <small>已上线节点可点击直达，未上线节点继续按阶段推进</small>
+          </div>
+          <workflow-timeline :stages="workflowStages" :progress-percent="progressPercent"
+            @navigate="handleWorkflowNavigate" />
+        </div>
       </div>
     </dortmund-detail-drawer>
   </div>
@@ -695,9 +703,59 @@ export default {
 
 /* ===== 全流程侧弹窗 ===== */
 .workflow-drawer-panel {
+  /* 时间轴组件使用 --wf-* 变量；抽屉挂载到 body 后需在面板根节点重新注入。 */
+  --wf-primary: #2ecc71;
+  --wf-primary-dark: #27ad60;
+  --wf-primary-soft: #e7f8ee;
+  --wf-primary-softer: #f2fbf6;
+  --wf-ink: #2b3a36;
+  --wf-ink-soft: #44604f;
+  --wf-muted: #7c8b84;
+  --wf-border: #e2eee7;
+  --wf-shadow: 0 8px 22px rgba(46, 204, 113, .08);
+  --wf-shadow-hover: 0 14px 30px rgba(46, 204, 113, .16);
+
+  position: relative;
   display: grid;
   gap: 14px;
-  animation: overviewFadeUp 0.3s ease both;
+  padding: 16px;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(circle at 100% 0, rgba(46, 204, 113, .12), transparent 30%),
+    linear-gradient(145deg, #fbfefc 0%, #f3faf6 54%, #eef8f3 100%);
+  border: 1px solid #dfeee6;
+  border-radius: 18px;
+  animation: workflowDrawerIn .36s cubic-bezier(.22, .75, .3, 1) both;
+}
+
+.workflow-drawer-orb {
+  position: absolute;
+  z-index: 0;
+  width: 190px;
+  height: 190px;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(46, 204, 113, .17), rgba(46, 204, 113, 0) 68%);
+  border-radius: 50%;
+  animation: workflowAuraDrift 8s ease-in-out infinite;
+
+  &.is-first {
+    top: -82px;
+    right: -48px;
+  }
+
+  &.is-second {
+    bottom: -105px;
+    left: -58px;
+    animation-delay: -3.5s;
+  }
+}
+
+.workflow-drawer-hero,
+.workflow-drawer-legend,
+.workflow-drawer-canvas {
+  position: relative;
+  z-index: 1;
 }
 
 .workflow-drawer-hero {
@@ -709,6 +767,8 @@ export default {
   background: linear-gradient(135deg, #f6fdf9 0%, #ecf9f1 100%);
   border: 1px solid #d7ece0;
   border-radius: 14px;
+  box-shadow: 0 7px 18px rgba(46, 204, 113, .08);
+  animation: workflowPanelRise .34s ease .04s both;
 }
 
 .workflow-drawer-mark {
@@ -748,6 +808,7 @@ export default {
   background: rgba(255, 255, 255, .78);
   border: 1px solid #dcece4;
   border-radius: 10px;
+  box-shadow: 0 4px 12px rgba(46, 204, 113, .06);
 
   span {
     display: block;
@@ -795,6 +856,66 @@ export default {
   background: #fafdfb;
   border: 1px solid #e4f0e9;
   border-radius: 10px;
+  box-shadow: 0 4px 12px rgba(31, 75, 51, .035);
+  animation: workflowPanelRise .34s ease .08s both;
+}
+
+/* 抽屉内的流程画布：单独承载时间轴，避免主页面背景与侧弹窗尺寸互相影响。 */
+.workflow-drawer-canvas {
+  padding: 14px 10px 4px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 0, rgba(46, 204, 113, .055), transparent 34%),
+    rgba(255, 255, 255, .95);
+  border: 1px solid #e1eee7;
+  border-radius: 16px;
+  box-shadow: 0 10px 28px rgba(38, 84, 57, .06);
+  animation: workflowCanvasIn .4s cubic-bezier(.22, .75, .3, 1) .1s both;
+
+  &::before {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    content: "";
+    background-image: radial-gradient(rgba(46, 204, 113, .13) .7px, transparent .7px);
+    background-size: 18px 18px;
+    mask-image: linear-gradient(to bottom, rgba(0, 0, 0, .55), transparent 34%);
+  }
+
+  ::v-deep .workflow-timeline {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+.workflow-drawer-canvas-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 8px 14px;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 8px 11px;
+  margin: 0 4px 4px;
+  border-bottom: 1px dashed #dcebe3;
+
+  span {
+    font-size: 12px;
+    font-weight: 700;
+    color: #315444;
+
+    i {
+      margin-right: 6px;
+      color: #2ecc71;
+    }
+  }
+
+  small {
+    font-size: 10px;
+    line-height: 1.5;
+    color: #8b9c92;
+    text-align: right;
+  }
 }
 
 .workflow-legend-dot {
@@ -820,6 +941,54 @@ export default {
 }
 
 /* ===== 入场动画 ===== */
+@keyframes workflowDrawerIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(.992);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes workflowPanelRise {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes workflowCanvasIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes workflowAuraDrift {
+
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  50% {
+    transform: translate3d(-10px, 9px, 0) scale(1.08);
+  }
+}
+
 @keyframes overviewFadeUp {
   from {
     opacity: 0;
@@ -870,6 +1039,15 @@ export default {
   .workflow-drawer-progress {
     flex-basis: 100%;
   }
+
+  .workflow-drawer-canvas-head {
+    align-items: flex-start;
+    flex-direction: column;
+
+    small {
+      text-align: left;
+    }
+  }
 }
 
 @media screen and (max-width: 720px) {
@@ -905,6 +1083,34 @@ export default {
 
   .workflow-drawer-tip {
     margin-left: 0;
+  }
+
+  .workflow-drawer-panel {
+    padding: 10px;
+    border-radius: 14px;
+  }
+
+  .workflow-drawer-hero {
+    padding: 13px;
+  }
+
+  .workflow-drawer-canvas {
+    padding: 12px 4px 2px;
+  }
+
+  .workflow-drawer-canvas-head {
+    padding-right: 4px;
+    padding-left: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workflow-drawer-panel,
+  .workflow-drawer-hero,
+  .workflow-drawer-legend,
+  .workflow-drawer-canvas,
+  .workflow-drawer-orb {
+    animation: none;
   }
 }
 </style>

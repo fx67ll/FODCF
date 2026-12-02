@@ -58,48 +58,36 @@
         <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">
           搜索
         </el-button>
-        <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">
+        <el-button type="success" icon="el-icon-refresh" size="mini" @click="resetQuery">
           重置
         </el-button>
-        <el-button type="info" :icon="isMoreQuery ? 'el-icon-zoom-out' : 'el-icon-zoom-in'" size="mini"
-          @click="handleMoreQuery">
+        <el-button type="success" class="dl-more-btn" :icon="isMoreQuery ? 'el-icon-zoom-out' : 'el-icon-zoom-in'"
+          size="mini" @click="handleMoreQuery">
           {{ isMoreQuery ? "关闭高级搜索" : "使用高级搜索" }}
         </el-button>
       </el-form-item>
     </el-form>
 
-    <div class="extra-toolbar-card">
-      <el-row :gutter="10" class="mb8 extra-toolbar-row">
-        <el-col :span="1.5" style="margin-bottom: 10px;">
-          <el-button type="primary" plain icon="el-icon-plus" size="mini" @click="handleAdd"
-            v-hasPermi="['dortmund:extra:add']">记录外快盈亏</el-button>
-        </el-col>
-        <el-col :span="1.5" style="margin-bottom: 10px;">
-          <el-button type="info" plain icon="el-icon-magic-stick" size="mini" :disabled="ids.length < mergeMinimum"
-            @click="handleMerge" v-hasPermi="['dortmund:extra:merge']">合并</el-button>
-        </el-col>
-        <el-col :span="1.5" style="margin-bottom: 10px;">
-          <el-button type="success" plain icon="el-icon-edit" size="mini" :disabled="single" @click="handleUpdate"
-            v-hasPermi="['dortmund:extra:edit']">修改</el-button>
-        </el-col>
-        <el-col :span="1.5" style="margin-bottom: 10px;">
-          <el-button type="danger" plain icon="el-icon-delete" size="mini" :disabled="multiple" @click="handleDelete"
-            v-hasPermi="['dortmund:extra:remove']">删除</el-button>
-        </el-col>
-        <el-col :span="1.5" style="margin-bottom: 10px;">
-          <dortmund-export-menu title="盈亏外快" endpoint="/dortmund/extra/export" :params="queryParams"
-            permission="dortmund:extra:export" file-prefix="dortmund-extra" />
-        </el-col>
-        <el-col :span="1.5" style="margin-bottom: 10px;">
-          <el-button type="info" plain icon="el-icon-data-line" size="mini"
-            @click="handleOpenDataAnalysis">查看外快盈亏历史数据走势图</el-button>
-        </el-col>
+    <div class="dl-toolbar">
+      <div class="dl-toolbar-actions">
+        <el-button type="primary" plain icon="el-icon-plus" size="mini" @click="handleAdd"
+          v-hasPermi="['dortmund:extra:add']">记录外快盈亏</el-button>
+        <el-button type="info" plain icon="el-icon-magic-stick" size="mini" :disabled="ids.length < mergeMinimum"
+          @click="handleMerge" v-hasPermi="['dortmund:extra:merge']">合并</el-button>
+        <el-button type="success" plain icon="el-icon-edit" size="mini" :disabled="single" @click="handleUpdate"
+          v-hasPermi="['dortmund:extra:edit']">修改</el-button>
+        <el-button type="danger" plain icon="el-icon-delete" size="mini" :disabled="multiple" @click="handleDelete"
+          v-hasPermi="['dortmund:extra:remove']">删除</el-button>
+        <dortmund-export-menu title="盈亏外快" endpoint="/dortmund/extra/export" :params="queryParams"
+          permission="dortmund:extra:export" file-prefix="dortmund-extra" />
+        <el-button type="info" plain icon="el-icon-data-line" size="mini"
+          @click="handleOpenDataAnalysis">查看外快盈亏历史数据走势图</el-button>
         <!-- 扩展功能：数值模拟（右侧抽屉滑入）与组合回报（预留，开发中） -->
-        <el-col :span="1.5" style="margin-bottom: 10px;">
-          <el-button type="success" plain icon="el-icon-cpu" size="mini" @click="handleOpenSimulate">数值模拟</el-button>
-        </el-col>
+        <el-button type="success" plain icon="el-icon-cpu" size="mini" @click="handleOpenSimulate">数值模拟</el-button>
+      </div>
+      <div class="dl-toolbar-side">
         <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
-      </el-row>
+      </div>
     </div>
 
     <div class="dl-list-card extra-list-card">
@@ -642,53 +630,6 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-/* 操作按钮区：仅强化容器层次与动效，按钮自身的 type、plain、图标和尺寸保持不变 */
-.extra-toolbar-card {
-  position: relative;
-  padding: 12px 14px;
-  margin-bottom: 14px;
-  overflow: hidden;
-  background:
-    radial-gradient(circle at 100% 0, rgba(46, 204, 113, .09), transparent 30%),
-    linear-gradient(135deg, #fff 0%, #f8fdfa 100%);
-  border: 1px solid #e3eee8;
-  border-radius: 14px;
-  box-shadow: 0 6px 20px rgba(46, 204, 113, .07);
-  animation: extraToolbarIn .36s ease both;
-
-  &::before {
-    position: absolute;
-    top: 14px;
-    bottom: 14px;
-    left: 0;
-    width: 3px;
-    content: "";
-    background: linear-gradient(180deg, #61d997, #2ecc71);
-    border-radius: 0 3px 3px 0;
-  }
-}
-
-.extra-toolbar-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 14px;
-  align-items: center;
-  margin: 0 !important;
-
-  ::v-deep .el-col {
-    flex: 0 0 auto;
-    width: auto !important;
-    max-width: none;
-    margin-bottom: 0 !important;
-  }
-
-  ::v-deep .top-right-btn {
-    margin-right: 0 !important;
-    margin-left: auto;
-    float: none;
-  }
-}
-
 .extra-list-card {
   display: flex;
   flex-direction: column;
@@ -732,18 +673,6 @@ export default {
   ::v-deep .el-pagination {
     padding: 0;
     margin: 0;
-  }
-}
-
-@keyframes extraToolbarIn {
-  from {
-    opacity: 0;
-    transform: translateY(7px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
   }
 }
 

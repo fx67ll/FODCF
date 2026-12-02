@@ -25,8 +25,9 @@
       <p class="prompt-type-tip"><i class="el-icon-info"></i>{{ tip }}</p>
     </div>
 
-    <el-button slot="reference" size="mini" class="prompt-type-trigger" :type="buttonType" plain :icon="buttonIcon"
-      :class="{ 'is-open': visible }" :disabled="disabled" aria-haspopup="true">
+    <el-button slot="reference" size="mini" class="prompt-type-trigger" :type="resolvedButtonType" plain
+      :icon="buttonIcon" :class="{ 'is-open': visible, 'is-theme-default': !resolvedButtonType }"
+      :disabled="disabled" aria-haspopup="true">
       <span class="prompt-type-trigger-label">
         {{ buttonLabel }}
         <i class="el-icon-arrow-down prompt-type-trigger-arrow"></i>
@@ -69,13 +70,19 @@ export default {
     },
     buttonType: {
       type: String,
-      default: "success",
+      default: "default",
     },
   },
   data() {
     return {
       visible: false,
     };
+  },
+  computed: {
+    // 主题默认态与 primary 统一沿用组件原有的主题绿；其余类型交给 Element UI 原生样式。
+    resolvedButtonType() {
+      return ["success", "warning", "danger", "info"].includes(this.buttonType) ? this.buttonType : "";
+    },
   },
   watch: {
     disabled(value) {
@@ -253,9 +260,6 @@ export default {
   height: 28px;
   padding: 0 11px;
   font-weight: 500;
-  color: #2b9c61;
-  background: #f4fcf7;
-  border-color: #cfeedd;
   border-radius: 8px;
   box-shadow: none;
   transition: color .18s ease, border-color .18s ease, background-color .18s ease,
@@ -277,15 +281,26 @@ export default {
   &:hover:not(.is-disabled),
   &:focus:not(.is-disabled),
   &.is-open:not(.is-disabled) {
-    color: #218b52;
-    background: #ebf9f1;
-    border-color: #9ad8b5;
-    box-shadow: 0 5px 12px rgba(47, 168, 102, .13);
+    box-shadow: 0 5px 12px rgba(0, 0, 0, .08);
     transform: translateY(-1px);
   }
 
   &:active:not(.is-disabled) {
     transform: translateY(0) scale(.98);
+  }
+
+  &.is-theme-default {
+    color: #2b9c61;
+    background: #f4fcf7;
+    border-color: #cfeedd;
+
+    &:hover:not(.is-disabled),
+    &:focus:not(.is-disabled),
+    &.is-open:not(.is-disabled) {
+      color: #218b52;
+      background: #ebf9f1;
+      border-color: #9ad8b5;
+    }
   }
 }
 
