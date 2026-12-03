@@ -30,17 +30,17 @@
           <dortmund-verification-status-tag v-else no-combination />
         </template>
       </el-table-column>
-      <el-table-column label="预计本金" align="center" prop="effectiveExpectedPrincipal" width="120">
+      <el-table-column label="预计本金" align="center" prop="planExpectedPrincipal" width="120">
         <template slot-scope="scope">
           <span class="plan-amount-text">{{ formatAmount(effectivePrincipal(scope.row)) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="预计倍率" align="center" prop="effectiveExpectedOdds" width="120">
+      <el-table-column label="预计倍率" align="center" prop="planExpectedOdds" width="120">
         <template slot-scope="scope">
           <span class="plan-rate-tag">{{ displayNumber(effectiveOdds(scope.row)) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="预计回报" align="center" prop="effectiveExpectedReturn" width="120">
+      <el-table-column label="预计回报" align="center" prop="planExpectedReturn" width="120">
         <template slot-scope="scope">
           <span class="plan-amount-text">{{ formatAmount(effectiveReturn(scope.row)) }}</span>
         </template>
@@ -110,16 +110,6 @@ function isEmptyNumericValue(value) {
   return text === "" || text === "-";
 }
 
-// 按优先级取首个有效数值，跳过空值与占位符，保证预计字段可回退到手工值或计算值。
-function firstFilledValue(...values) {
-  for (const value of values) {
-    if (!isEmptyNumericValue(value)) {
-      return value;
-    }
-  }
-  return null;
-}
-
 export default {
   name: "PlanListPane",
   components: { DortmundActionButton, DortmundVerificationStatusTag },
@@ -152,18 +142,15 @@ export default {
     combinationCount(row) {
       return (row.combinationIds || []).length;
     },
-    // 预计本金为空时展示 0，避免列表出现空白金额格。
-    effectivePrincipal(row) {
-      return firstFilledValue(row.effectiveExpectedPrincipal, row.planExpectedPrincipal,
-        row.calculatedExpectedPrincipal);
+    // 方案六项指标由前端自动汇总并作为最终确认值保存，列表直接展示已保存值。
+    expectedPrincipal(row) {
+      return row.planExpectedPrincipal;
     },
-    // 预计倍率只取有效手工值；后端已统一回填，旧快照再回退到手工字段。
-    effectiveOdds(row) {
-      return firstFilledValue(row.effectiveExpectedOdds, row.planExpectedOdds);
+    expectedOdds(row) {
+      return row.planExpectedOdds;
     },
-    effectiveReturn(row) {
-      return firstFilledValue(row.effectiveExpectedReturn, row.planExpectedReturn,
-        row.calculatedExpectedReturn);
+    expectedReturn(row) {
+      return row.planExpectedReturn;
     },
     // 金额字段空值统一展示 0；空白字符串由本列表直接兜底，避免通用金额工具返回占位符。
     formatAmount(value) {

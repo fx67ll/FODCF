@@ -58,3 +58,24 @@ export function refreshPlanSummary(planId) {
     method: "post",
   });
 }
+
+// 删除方案内手动补充组合明细的凭证图片；仅允许操作当前方案中的已保存明细。
+export function removeManualCombinationImage(
+  planId,
+  combinationId,
+  itemId,
+  imageId
+) {
+  return request({
+    url:
+      "/dortmund/plan/" +
+      planId +
+      "/manual-combination/" +
+      combinationId +
+      "/item/" +
+      itemId +
+      "/image/" +
+      imageId,
+    method: "delete",
+  });
+}

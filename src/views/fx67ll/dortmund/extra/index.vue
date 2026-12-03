@@ -191,13 +191,13 @@
         <el-table :data="detailData.plans || []" size="small" empty-text="暂无有权查看的关联方案计划">
           <el-table-column label="方案计划" prop="planContent" min-width="220" show-overflow-tooltip />
           <el-table-column label="预计本金" align="center" width="100">
-            <template slot-scope="scope">{{ formatMoneyDisplay(effectivePlanPrincipal(scope.row)) }}</template>
+            <template slot-scope="scope">{{ formatMoneyDisplay(planExpectedPrincipal(scope.row)) }}</template>
           </el-table-column>
           <el-table-column label="预计倍率" align="center" width="96">
-            <template slot-scope="scope">{{ effectivePlanOdds(scope.row) }}</template>
+            <template slot-scope="scope">{{ planExpectedOdds(scope.row) }}</template>
           </el-table-column>
           <el-table-column label="预计回报" align="center" width="110">
-            <template slot-scope="scope">{{ formatMoneyDisplay(effectivePlanReturn(scope.row)) }}</template>
+            <template slot-scope="scope">{{ formatMoneyDisplay(planExpectedReturn(scope.row)) }}</template>
           </el-table-column>
           <el-table-column label="实际本金" align="center" width="100">
             <template slot-scope="scope">{{ formatMoneyDisplay(scope.row.planActualPrincipal) }}</template>
@@ -437,20 +437,20 @@ export default {
       this.queryParams.beginUpdateTime = null;
       this.queryParams.endUpdateTime = null;
     },
-    // 关联方案展示：优先采用后端有效值，局部刷新时回退到手工值或自动值。
-    effectivePlanPrincipal(plan) {
-      const value = plan.effectiveExpectedPrincipal ?? plan.planExpectedPrincipal ?? plan.calculatedExpectedPrincipal;
+    // 关联方案展示已由前端确认并保存的预计值，不在列表侧重复计算。
+    planExpectedPrincipal(plan) {
+      const value = plan.planExpectedPrincipal;
       return value === null || value === undefined || value === "" ? null : value;
     },
     displayNumber(value) {
       return value === null || value === undefined || value === "" ? "-" : value;
     },
-    effectivePlanOdds(plan) {
-      const value = plan.effectiveExpectedOdds ?? plan.planExpectedOdds;
+    planExpectedOdds(plan) {
+      const value = plan.planExpectedOdds;
       return value === null || value === undefined || value === "" ? "-" : value;
     },
-    effectivePlanReturn(plan) {
-      return plan.effectiveExpectedReturn ?? plan.planExpectedReturn ?? plan.calculatedExpectedReturn;
+    planExpectedReturn(plan) {
+      return plan.planExpectedReturn;
     },
     /** 查询外快盈亏记录列表 */
     getList() {

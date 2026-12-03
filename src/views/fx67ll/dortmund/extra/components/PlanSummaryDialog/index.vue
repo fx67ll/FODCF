@@ -21,8 +21,8 @@
           <div class="plan-summary-item-header">
             <span class="plan-summary-item-content">{{ plan.planContent }}</span>
             <span class="plan-summary-item-extra">
-              预计本金：{{ formatMoneyDisplay(effectiveExpectedPrincipal(plan)) }} 预计倍率：{{ displayPlanOdds(plan) }} 预计回报：{{
-                formatMoneyDisplay(effectiveExpectedReturn(plan)) }} 实际本金：{{ formatMoneyDisplay(plan.planActualPrincipal)
+              预计本金：{{ formatMoneyDisplay(plan.planExpectedPrincipal) }} 预计倍率：{{ displayNumber(plan.planExpectedOdds) }}
+              预计回报：{{ formatMoneyDisplay(plan.planExpectedReturn) }} 实际本金：{{ formatMoneyDisplay(plan.planActualPrincipal)
               }} 实际倍率：{{
                 displayNumber(plan.planActualOdds) }} 实际回报：{{ formatMoneyDisplay(plan.planActualReturn) }}
             </span>
@@ -99,17 +99,6 @@ export default {
       const timeText = matchTime ? `（${matchTime}）` : "";
       const resultText = match.matchResult ? `，赛果：${match.matchResult}` : "";
       return `${vsText}${timeText}${resultText}`;
-    },
-    // 优先展示后端已解析的有效预计倍率，列表快照缺少该字段时回退到手工值。
-    displayPlanOdds(plan) {
-      const value = plan.effectiveExpectedOdds ?? plan.planExpectedOdds;
-      return value === null || value === undefined || value === "" ? "-" : value;
-    },
-    effectiveExpectedReturn(plan) {
-      return plan.effectiveExpectedReturn ?? plan.planExpectedReturn ?? plan.calculatedExpectedReturn;
-    },
-    effectiveExpectedPrincipal(plan) {
-      return plan.effectiveExpectedPrincipal ?? plan.planExpectedPrincipal ?? plan.calculatedExpectedPrincipal;
     },
     displayNumber(value) {
       return value === null || value === undefined || value === "" ? "-" : value;

@@ -309,25 +309,36 @@ export function isDortmundCandidateCountObjective(value) {
  * 后端接口返回的权威列表优先；接口异常时使用本地兜底。固定模式只替换候选数量目标中的数量短语，
  * 其余约束、顺序和风险分散要求保持不变；null 或非法数量恢复为1至10条弹性口径。
  */
-export function buildDortmundPredefinedBusinessObjectives(baseObjectives, candidateCount) {
-  const source = Array.isArray(baseObjectives) && baseObjectives.length
-    ? baseObjectives : DORTMUND_PREDEFINED_BUSINESS_OBJECTIVES;
+export function buildDortmundPredefinedBusinessObjectives(
+  baseObjectives,
+  candidateCount
+) {
+  const source =
+    Array.isArray(baseObjectives) && baseObjectives.length
+      ? baseObjectives
+      : DORTMUND_PREDEFINED_BUSINESS_OBJECTIVES;
   const count = Number(candidateCount);
-  const fixed = Number.isInteger(count)
-    && count >= DORTMUND_RETURN_CONFIG.minAiCandidates
-    && count <= DORTMUND_RETURN_CONFIG.maxPersistedCandidates;
+  const fixed =
+    Number.isInteger(count) &&
+    count >= DORTMUND_RETURN_CONFIG.minAiCandidates &&
+    count <= DORTMUND_RETURN_CONFIG.maxPersistedCandidates;
   const countPhrase = fixed
     ? `${count}条候选（不得少于或多于${count}条）`
     : `1至${DORTMUND_RETURN_CONFIG.maxPersistedCandidates}条候选`;
   let replaced = false;
-  return source.map((item) => {
-    const text = String(item == null ? "" : item).trim();
-    if (!replaced && isDortmundCandidateCountObjective(text)) {
-      replaced = true;
-      return text.replace(/^本次必须输出[^，]+条候选(?:（[^）]*）)?/, `本次必须输出${countPhrase}`);
-    }
-    return text;
-  }).filter(Boolean);
+  return source
+    .map((item) => {
+      const text = String(item == null ? "" : item).trim();
+      if (!replaced && isDortmundCandidateCountObjective(text)) {
+        replaced = true;
+        return text.replace(
+          /^本次必须输出[^，]+条候选(?:（[^）]*）)?/,
+          `本次必须输出${countPhrase}`
+        );
+      }
+      return text;
+    })
+    .filter(Boolean);
 }
 
 /** 业务目标去重键：忽略大小写、连续空白和首尾空白，避免同义录入绕过前端提示。 */
@@ -1367,7 +1378,7 @@ export const DORTMUND_CONTRACT = Object.freeze({
     failed: "2",
     manualPending: "3",
   }),
-  resultSource: Object.freeze({ auto: "A", manual: "M" }),
+  resultSource: Object.freeze({ auto: "A", manual: "M", light: "L" }),
   yes: "Y",
   no: "N",
   selectionTypes: Object.freeze(["HW", "DR", "AW", "HH", "HD", "HA"]),

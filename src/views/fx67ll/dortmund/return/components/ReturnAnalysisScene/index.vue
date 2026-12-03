@@ -12,8 +12,7 @@
         <div class="analysis-hero-copy">
           <div class="analysis-hero-title-row">
             <h2>发起回报组合分析</h2>
-            <el-tooltip v-if="!autoPollingEnabled" content="立即刷新批次提醒与当前批次数据" placement="top"
-              :open-delay="250">
+            <el-tooltip v-if="!autoPollingEnabled" content="立即刷新批次提醒与当前批次数据" placement="top" :open-delay="250">
               <button type="button" class="analysis-hero-refresh" :class="{ 'is-loading': pageRefreshing }"
                 :disabled="pageRefreshing" aria-label="立即刷新批次提醒与当前批次数据" @click="handleManualRefresh">
                 <i class="el-icon-refresh"></i>
@@ -31,65 +30,65 @@
     </div>
 
     <transition name="ongoing-panel" @enter="enterOngoingPanel" @after-enter="afterEnterOngoingPanel"
-      @enter-cancelled="afterEnterOngoingPanel" @leave="leaveOngoingPanel"
-      @after-leave="afterLeaveOngoingPanel" @leave-cancelled="afterLeaveOngoingPanel">
+      @enter-cancelled="afterEnterOngoingPanel" @leave="leaveOngoingPanel" @after-leave="afterLeaveOngoingPanel"
+      @leave-cancelled="afterLeaveOngoingPanel">
       <section v-if="showOngoingPanel" id="ongoing-analysis-panel" class="analysis-card ongoing-analysis-card"
         aria-live="polite">
-      <div class="ongoing-analysis-head">
-        <div class="ongoing-analysis-title">
-          <span class="ongoing-alert-icon" aria-hidden="true">
-            <i class="el-icon-bell"></i>
-            <span class="ongoing-alert-wave"></span>
-          </span>
-          <div class="ongoing-title-copy">
-            <span class="ongoing-title-kicker"><span class="ongoing-live-dot"></span>批次运行提醒</span>
-            <strong>
-              还有
-              <transition name="ongoing-count-pop" mode="out-in">
-                <b :key="ongoingAttentionVersion" class="ongoing-count-number">{{ ongoingTotal }}</b>
-              </transition>
-              个批次正在处理
-            </strong>
-            <p>后台按顺序排队执行。若已提交相同条件，请先查看批次结果，避免重复提交。</p>
-          </div>
-        </div>
-        <div class="ongoing-analysis-actions">
-          <button type="button" class="ongoing-refresh" :class="{ 'is-loading': pageRefreshing }"
-            @click="handleManualRefresh">
-            <i class="el-icon-refresh"></i>
-            刷新
-          </button>
-          <button type="button" class="ongoing-history" @click="backToHistory">
-            <i class="el-icon-tickets"></i>
-            历史记录
-          </button>
-        </div>
-      </div>
-      <div class="ongoing-analysis-grid">
-        <article v-for="(task, index) in visibleOngoingTasks" :key="task.generationId" class="ongoing-task-card"
-          :class="{ 'is-current': String(task.generationId) === String(generationId) }"
-          :style="{ animationDelay: `${index * 70}ms` }">
-          <span class="ongoing-task-status" aria-hidden="true"><i></i></span>
-          <div class="ongoing-task-main">
-            <strong>{{ task.generationCode || `批次 #${task.generationId}` }}</strong>
-            <p>{{ formatGenerationMode(task.generationMode) }} · {{ formatEvidenceStatus(task.aiEvidenceStatus) }}</p>
-            <div class="ongoing-task-meta">
-              <span><i class="el-icon-time"></i>{{ formatOngoingTime(task.startedTime || task.createTime) }}</span>
-              <span><i class="el-icon-refresh"></i>{{ formatOngoingAttempt(task) }}</span>
+        <div class="ongoing-analysis-head">
+          <div class="ongoing-analysis-title">
+            <span class="ongoing-alert-icon" aria-hidden="true">
+              <i class="el-icon-bell"></i>
+              <span class="ongoing-alert-wave"></span>
+            </span>
+            <div class="ongoing-title-copy">
+              <span class="ongoing-title-kicker"><span class="ongoing-live-dot"></span>批次运行提醒</span>
+              <strong>
+                还有
+                <transition name="ongoing-count-pop" mode="out-in">
+                  <b :key="ongoingAttentionVersion" class="ongoing-count-number">{{ ongoingTotal }}</b>
+                </transition>
+                个批次正在处理
+              </strong>
+              <p>后台按顺序排队执行。若已提交相同条件，请先查看批次结果，避免重复提交。</p>
             </div>
           </div>
-          <button type="button" class="ongoing-task-view" @click="viewOngoingTask(task)">查看</button>
-        </article>
-      </div>
-      <div class="ongoing-analysis-foot">
-        <p v-if="ongoingTotal > visibleOngoingTasks.length" class="ongoing-analysis-more">
-          另有 {{ ongoingTotal - visibleOngoingTasks.length }} 个批次正在执行或排队，可到历史记录中查看。
-        </p>
-        <p class="ongoing-analysis-tip" :class="{ 'is-paused': !autoPollingEnabled }">
-          <i :class="autoPollingEnabled ? 'el-icon-time' : 'el-icon-turn-off'"></i>
-          {{ autoPollingEnabled ? "每 10 秒自动刷新，离开页面不会中断批次。" : "自动刷新已关闭，可使用标题旁刷新按钮更新数据。" }}
-        </p>
-      </div>
+          <div class="ongoing-analysis-actions">
+            <button type="button" class="ongoing-refresh" :class="{ 'is-loading': pageRefreshing }"
+              @click="handleManualRefresh">
+              <i class="el-icon-refresh"></i>
+              刷新
+            </button>
+            <button type="button" class="ongoing-history" @click="backToHistory">
+              <i class="el-icon-tickets"></i>
+              历史记录
+            </button>
+          </div>
+        </div>
+        <div class="ongoing-analysis-grid">
+          <article v-for="(task, index) in visibleOngoingTasks" :key="task.generationId" class="ongoing-task-card"
+            :class="{ 'is-current': String(task.generationId) === String(generationId) }"
+            :style="{ animationDelay: `${index * 70}ms` }">
+            <span class="ongoing-task-status" aria-hidden="true"><i></i></span>
+            <div class="ongoing-task-main">
+              <strong>{{ task.generationCode || `批次 #${task.generationId}` }}</strong>
+              <p>{{ formatGenerationMode(task.generationMode) }} · {{ formatEvidenceStatus(task.aiEvidenceStatus) }}</p>
+              <div class="ongoing-task-meta">
+                <span><i class="el-icon-time"></i>{{ formatOngoingTime(task.startedTime || task.createTime) }}</span>
+                <span><i class="el-icon-refresh"></i>{{ formatOngoingAttempt(task) }}</span>
+              </div>
+            </div>
+            <button type="button" class="ongoing-task-view" @click="viewOngoingTask(task)">查看</button>
+          </article>
+        </div>
+        <div class="ongoing-analysis-foot">
+          <p v-if="ongoingTotal > visibleOngoingTasks.length" class="ongoing-analysis-more">
+            另有 {{ ongoingTotal - visibleOngoingTasks.length }} 个批次正在执行或排队，可到历史记录中查看。
+          </p>
+          <p class="ongoing-analysis-tip" :class="{ 'is-paused': !autoPollingEnabled }">
+            <i :class="autoPollingEnabled ? 'el-icon-time' : 'el-icon-turn-off'"></i>
+            {{ autoPollingEnabled ? "每 10 秒自动刷新，离开页面不会中断批次。" : "自动刷新已关闭，可使用标题旁刷新按钮更新数据。" }}
+          </p>
+        </div>
       </section>
     </transition>
 
@@ -111,8 +110,7 @@
               <transition name="path-polling">
                 <div v-if="analysisPath === 'internal'" class="path-head-polling">
                   <span>自动刷新</span>
-                  <el-tooltip content="按页面节奏更新批次提醒与当前批次数据，设置保存在本机浏览器。" placement="top"
-                    :open-delay="250">
+                  <el-tooltip content="按页面节奏更新批次提醒与当前批次数据，设置保存在本机浏览器。" placement="top" :open-delay="250">
                     <el-switch v-model="autoPollingEnabled" active-color="#2ecc71" inactive-color="#b9c9c1"
                       aria-label="自动刷新批次状态" @change="handleAutoPollingChange" />
                   </el-tooltip>
@@ -412,10 +410,12 @@
                     <i class="el-icon-lock"></i>
                     <strong>后端预定义业务目标</strong>
                   </span>
-                  <span class="predefined-objective-badge">{{ displayedPredefinedBusinessObjectives.length }} 条固定约束</span>
+                  <span class="predefined-objective-badge">{{ displayedPredefinedBusinessObjectives.length }}
+                    条固定约束</span>
                 </div>
                 <ol class="predefined-objective-list">
-                  <li v-for="(objective, index) in displayedPredefinedBusinessObjectives" :key="index">{{ objective }}</li>
+                  <li v-for="(objective, index) in displayedPredefinedBusinessObjectives" :key="index">{{ objective }}
+                  </li>
                 </ol>
                 <div class="predefined-objective-note">
                   以下补充目标与固定约束同时生效；重复、冲突或试图弱化固定约束的内容不会成为有效业务目标。
@@ -559,7 +559,7 @@
           <div class="batch-status-meta">
             <span v-if="generationDetail.generationCode">{{ generationDetail.generationCode }}</span>
             <span v-if="generationDetail.resultSource">来源：{{ formatResultSource(generationDetail.resultSource)
-              }}</span>
+            }}</span>
             <span v-if="generationDetail.generationMode === 'A' && !isManualGeneration">证据：{{
               formatEvidenceStatus(generationDetail.aiEvidenceStatus)
             }}</span>
@@ -643,26 +643,23 @@
       <return-analysis-result v-else :combination="combinationDetail" :batch="combinationBatchContext"
         :can-view-reason="hasRemarkQueryPermission" />
       <template slot="footer">
-        <el-tooltip :disabled="!combinationDetail.planLinked" content="已被方案计划引用的回报组合不能调整采用状态"
-          placement="top">
+        <el-tooltip :disabled="!combinationDetail.planLinked" content="已被方案计划引用的回报组合不能调整采用状态" placement="top">
           <span class="return-detail-review-action">
             <el-button type="success" plain icon="el-icon-check"
               :disabled="Boolean(combinationDetail.planLinked) || combinationDetail.adoptedFlag === 'Y'"
-              :loading="reviewingId === combinationDetail.combinationId"
-              v-hasPermi="['dortmund:return:review']" @click="handleReview(combinationDetail, 'Y')">采用</el-button>
+              :loading="reviewingId === combinationDetail.combinationId" v-hasPermi="['dortmund:return:review']"
+              @click="handleReview(combinationDetail, 'Y')">采用</el-button>
           </span>
         </el-tooltip>
-        <el-tooltip :disabled="!combinationDetail.planLinked" content="已被方案计划引用的回报组合不能调整为不采用"
-          placement="top">
+        <el-tooltip :disabled="!combinationDetail.planLinked" content="已被方案计划引用的回报组合不能调整为不采用" placement="top">
           <span class="return-detail-review-action">
             <el-button type="danger" plain icon="el-icon-close"
               :disabled="Boolean(combinationDetail.planLinked) || combinationDetail.adoptedFlag !== 'Y'"
-              :loading="reviewingId === combinationDetail.combinationId"
-              v-hasPermi="['dortmund:return:review']" @click="handleReview(combinationDetail, 'N')">不采用</el-button>
+              :loading="reviewingId === combinationDetail.combinationId" v-hasPermi="['dortmund:return:review']"
+              @click="handleReview(combinationDetail, 'N')">不采用</el-button>
           </span>
         </el-tooltip>
-        <el-button class="dortmund-theme-cancel" icon="el-icon-close"
-          @click="combinationVisible = false">关闭</el-button>
+        <el-button class="dortmund-theme-cancel" icon="el-icon-close" @click="combinationVisible = false">关闭</el-button>
       </template>
     </dortmund-detail-drawer>
 
@@ -953,7 +950,7 @@ export default {
         ? this.generationDetail : null;
     },
     isManualGeneration() {
-      return String(this.generationDetail.resultSource || '') === 'M';
+      return ['M', 'L'].includes(String(this.generationDetail.resultSource || ''));
     },
     showAiWorkflow() {
       // 仅在批次状态已确认且来源不是人工AI时展示自动AI工作流，避免人工任务创建后的首屏误显示。
@@ -964,9 +961,9 @@ export default {
     },
     combinationIsManual() {
       const combinationSource = String(this.combinationDetail.resultSource || '');
-      if (combinationSource) return combinationSource === 'M';
+      if (combinationSource) return ['M', 'L'].includes(combinationSource);
       if (this.combinationBatchContext) {
-        return String(this.combinationBatchContext.resultSource || '') === 'M';
+        return ['M', 'L'].includes(String(this.combinationBatchContext.resultSource || ''));
       }
       const sameBatch = String(this.generationDetail.generationId || '') === String(this.combinationDetail.generationId || '');
       return sameBatch && this.isManualGeneration;
@@ -1003,6 +1000,7 @@ export default {
     statusTitle() {
       if (this.generationId && !this.generationDetailLoaded) return "正在读取批次状态";
       if (this.generationStatus === "1" && this.generationDetail.resultSource === "M") return "人工AI处理完成";
+      if (this.generationStatus === "1" && this.generationDetail.resultSource === "L") return "方案手动补充完成";
       if (this.generationStatus === "1") return "分析完成";
       if (this.generationStatus === "2") return "分析失败";
       if (this.generationStatus === "3") return "等待人工AI结果";
@@ -1013,7 +1011,9 @@ export default {
         return "正在确认批次来源与处理状态，请稍候。";
       }
       if (this.generationStatus === "1") {
-        const sourceText = this.generationDetail.resultSource === "M" ? "结果来自人工AI。" : "结果来自自动AI。";
+        const sourceText = this.generationDetail.resultSource === "M"
+          ? "结果来自人工AI。"
+          : (this.generationDetail.resultSource === "L" ? "结果来自方案手动补充。" : "结果来自自动AI。");
         return `已生成 ${this.generationDetail.generatedCount || this.candidateList.length} 条候选组合。${sourceText}`;
       }
       if (this.generationStatus === "2") {
@@ -1360,8 +1360,8 @@ export default {
       }
       ["max-height", "overflow", "padding-top", "padding-bottom", "margin-bottom",
         "opacity", "transform", "transition", "will-change"].forEach((property) => {
-        element.style.removeProperty(property);
-      });
+          element.style.removeProperty(property);
+        });
     },
     prefersReducedMotion() {
       return typeof window !== "undefined" && typeof window.matchMedia === "function"
@@ -1402,7 +1402,12 @@ export default {
     formatResultSource(value) {
       if (value === "A") return "自动AI";
       if (value === "M") return "人工AI";
+      if (value === "L") return "方案手动补充";
       return "-";
+    },
+    formatGenerationMode(value) {
+      const labels = { S: "主观模式", A: "AI 模式", M: "方案手动补充" };
+      return labels[value] || "-";
     },
     parseGenerationId(value) {
       const raw = Array.isArray(value) ? value[0] : value;
@@ -1730,7 +1735,7 @@ export default {
         this.generationDetail = detail;
         this.generationDetailLoaded = true;
         this.generationStatus = detail.generationStatus;
-        const manualGeneration = String(detail.resultSource || "") === "M";
+        const manualGeneration = ["M", "L"].includes(String(detail.resultSource || ""));
         if (manualGeneration && !this.candidateSortTouched) {
           // 人工批次默认按组合主键升序排列；追加导入使用自增主键，可稳定落在已有候选之后。
           this.candidateSortField = "combinationId";
@@ -1745,7 +1750,8 @@ export default {
           sessionStorage.removeItem(ACTIVE_GENERATION_KEY);
           this.clearPendingRequest();
           if (detail.generationStatus === "1") {
-            const resultText = detail.resultSource === "M" ? "人工AI处理完成" : "分析完成";
+            const resultText = detail.resultSource === "M"
+              ? "人工AI处理完成" : (detail.resultSource === "L" ? "方案手动补充完成" : "分析完成");
             this.$modal.msgSuccess(`${resultText}，共 ${this.candidateList.length} 条候选组合`);
           }
           return true;
@@ -3839,9 +3845,17 @@ export default {
 }
 
 @keyframes heroStatusPing {
-  0% { box-shadow: 0 0 0 0 rgba(217, 255, 232, .62); }
-  70% { box-shadow: 0 0 0 7px rgba(217, 255, 232, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(217, 255, 232, 0); }
+  0% {
+    box-shadow: 0 0 0 0 rgba(217, 255, 232, .62);
+  }
+
+  70% {
+    box-shadow: 0 0 0 7px rgba(217, 255, 232, 0);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 rgba(217, 255, 232, 0);
+  }
 }
 
 @keyframes scanPulse {
@@ -3896,7 +3910,7 @@ export default {
     animation: ongoingOrbit 20s linear infinite;
   }
 
-  > * {
+  >* {
     position: relative;
     z-index: 1;
   }
@@ -4240,71 +4254,170 @@ export default {
 }
 
 @keyframes ongoingPanelGlow {
-  0%, 100% { box-shadow: 0 12px 32px rgba(24, 98, 58, .07); }
-  50% { box-shadow: 0 14px 38px rgba(46, 204, 113, .13); }
+
+  0%,
+  100% {
+    box-shadow: 0 12px 32px rgba(24, 98, 58, .07);
+  }
+
+  50% {
+    box-shadow: 0 14px 38px rgba(46, 204, 113, .13);
+  }
 }
 
 @keyframes ongoingScanLine {
-  0% { opacity: 0; transform: translateX(-120%); }
-  12% { opacity: 1; }
-  62% { opacity: 1; }
-  100% { opacity: 0; transform: translateX(320%); }
+  0% {
+    opacity: 0;
+    transform: translateX(-120%);
+  }
+
+  12% {
+    opacity: 1;
+  }
+
+  62% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateX(320%);
+  }
 }
 
 @keyframes ongoingOrbit {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @keyframes ongoingBellRing {
-  0%, 88%, 100% { transform: rotate(0); }
-  91% { transform: rotate(10deg); }
-  94% { transform: rotate(-8deg); }
-  97% { transform: rotate(4deg); }
+
+  0%,
+  88%,
+  100% {
+    transform: rotate(0);
+  }
+
+  91% {
+    transform: rotate(10deg);
+  }
+
+  94% {
+    transform: rotate(-8deg);
+  }
+
+  97% {
+    transform: rotate(4deg);
+  }
 }
 
 @keyframes ongoingAlertWave {
-  0% { opacity: .62; transform: scale(.92); }
-  75%, 100% { opacity: 0; transform: scale(1.24); }
+  0% {
+    opacity: .62;
+    transform: scale(.92);
+  }
+
+  75%,
+  100% {
+    opacity: 0;
+    transform: scale(1.24);
+  }
 }
 
 @keyframes ongoingLivePulse {
-  0% { box-shadow: 0 0 0 0 rgba(46, 204, 113, .35); }
-  70% { box-shadow: 0 0 0 8px rgba(46, 204, 113, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(46, 204, 113, 0); }
+  0% {
+    box-shadow: 0 0 0 0 rgba(46, 204, 113, .35);
+  }
+
+  70% {
+    box-shadow: 0 0 0 8px rgba(46, 204, 113, 0);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 rgba(46, 204, 113, 0);
+  }
 }
 
 @keyframes ongoingTaskIn {
-  from { opacity: 0; transform: translateY(8px) scale(.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 @keyframes ongoingTaskSpin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @keyframes ongoingTaskDot {
-  0%, 100% { opacity: .55; transform: translate(-50%, -50%) scale(.8); }
-  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+
+  0%,
+  100% {
+    opacity: .55;
+    transform: translate(-50%, -50%) scale(.8);
+  }
+
+  50% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.2);
+  }
 }
 
 @keyframes ongoingCardSheen {
-  0%, 72% { opacity: 0; transform: translateX(0) skewX(-18deg); }
-  78% { opacity: .32; }
-  92%, 100% { opacity: 0; transform: translateX(520%) skewX(-18deg); }
+
+  0%,
+  72% {
+    opacity: 0;
+    transform: translateX(0) skewX(-18deg);
+  }
+
+  78% {
+    opacity: .32;
+  }
+
+  92%,
+  100% {
+    opacity: 0;
+    transform: translateX(520%) skewX(-18deg);
+  }
 }
 
 @keyframes ongoingRefreshSpin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @keyframes analysisRefreshReveal {
-  from { opacity: 0; transform: translateX(-4px) scale(.82); }
-  to { opacity: 1; transform: translateX(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateX(-4px) scale(.82);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
 }
 
 @keyframes candidateCountIconPulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(46, 204, 113, 0); }
-  50% { box-shadow: 0 0 0 4px rgba(46, 204, 113, .1); }
+
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(46, 204, 113, 0);
+  }
+
+  50% {
+    box-shadow: 0 0 0 4px rgba(46, 204, 113, .1);
+  }
 }
 
 @media screen and (max-width: 991px) {
@@ -4508,6 +4621,7 @@ export default {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .ongoing-analysis-card,
   .ongoing-analysis-card::before,
   .ongoing-analysis-card::after,

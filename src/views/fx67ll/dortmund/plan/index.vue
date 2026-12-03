@@ -55,7 +55,7 @@
               permission="dortmund:plan:export" file-prefix="dortmund-plan" />
             <transition name="dl-chip">
               <span class="dl-selected-chip" v-if="ids.length > 0"><i class="el-icon-circle-check"></i>已选 {{ ids.length
-                }} 项</span>
+              }} 项</span>
             </transition>
           </div>
           <div class="dl-toolbar-side">
@@ -371,6 +371,7 @@ export default {
           planActualReturn: detail.planActualReturn,
           planRemark: detail.planRemark,
           combinationIds: detail.combinationIds || [],
+          manualCombinations: detail.manualCombinations || [],
           summaryUpdateFlag: detail.summaryUpdateFlag || "Y",
           summaryContent: detail.summaryContent || null,
         };
@@ -452,6 +453,7 @@ export default {
         planActualReturn: null,
         planRemark: null,
         combinationIds: [],
+        manualCombinations: [],
         summaryUpdateFlag: "Y",
         summaryContent: null,
       };

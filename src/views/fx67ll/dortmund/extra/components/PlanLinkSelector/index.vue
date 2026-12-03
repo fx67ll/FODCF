@@ -72,7 +72,7 @@
                 </el-form-item>
                 <div class="plan-link-new-group is-full">
                   <span><i class="el-icon-data-line"></i>预计数据 <em>选填</em></span>
-                  <small>有值时可手工覆盖，留空使用服务端根据关联组合计算的值</small>
+                  <small>有值时可手工填写；留空表示暂不登记预计值，后续可在方案编辑页按关联组合自动汇总</small>
                 </div>
                 <el-form-item prop="planExpectedPrincipal" class="plan-link-new-field">
                   <span slot="label">
@@ -161,8 +161,8 @@
             <div class="plan-link-summary-plan-header">
               <span class="plan-link-summary-plan-content">{{ formatPlanSummaryText(plan) }}</span>
               <span class="plan-link-summary-plan-extra">
-                预计本金：{{ displayPlanAmount(effectiveExpectedPrincipal(plan)) }} 预计倍率：{{ displayPlanOdds(plan) }} 预计回报：{{
-                  displayPlanExpectedReturn(plan) }} 实际本金：{{ displayPlanAmount(plan.planActualPrincipal) }} 实际倍率：{{
+                预计本金：{{ displayPlanAmount(plan.planExpectedPrincipal) }} 预计倍率：{{ displayPlanAmount(plan.planExpectedOdds) }}
+                预计回报：{{ displayPlanAmount(plan.planExpectedReturn) }} 实际本金：{{ displayPlanAmount(plan.planActualPrincipal) }} 实际倍率：{{
                   displayPlanAmount(plan.planActualOdds) }} 实际回报：{{ displayPlanAmount(plan.planActualReturn) }}
               </span>
             </div>
@@ -537,19 +537,6 @@ export default {
     // 摘要正文（完整展示）
     formatPlanSummaryText(plan) {
       return plan.planContent || "";
-    },
-    // 组合关联摘要统一展示服务端有效预计值，空值明确显示占位符。
-    displayPlanOdds(plan) {
-      const value = plan.effectiveExpectedOdds ?? plan.planExpectedOdds;
-      return value === null || value === undefined || value === "" ? "空" : value;
-    },
-    displayPlanExpectedReturn(plan) {
-      const value = plan.effectiveExpectedReturn ?? plan.planExpectedReturn ?? plan.calculatedExpectedReturn;
-      return this.displayPlanAmount(value);
-    },
-    effectiveExpectedPrincipal(plan) {
-      const value = plan.effectiveExpectedPrincipal ?? plan.planExpectedPrincipal ?? plan.calculatedExpectedPrincipal;
-      return value === null || value === undefined || value === "" ? null : value;
     },
     displayPlanAmount(value) {
       return value === null || value === undefined || value === "" ? "空" : value;

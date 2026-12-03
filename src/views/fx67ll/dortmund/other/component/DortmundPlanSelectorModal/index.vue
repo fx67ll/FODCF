@@ -33,21 +33,21 @@ export default {
         { label: "方案正文", prop: "planContent", minWidth: 200 },
         {
           label: "预计本金",
-          prop: "effectiveExpectedPrincipal",
+          prop: "planExpectedPrincipal",
           minWidth: 100,
-          formatter: (row) => this.formatMoney(this.effectiveExpectedPrincipal(row)),
+          formatter: (row) => this.formatMoney(row.planExpectedPrincipal),
         },
         {
           label: "预计倍率",
-          prop: "effectiveExpectedOdds",
+          prop: "planExpectedOdds",
           minWidth: 96,
-          formatter: (row) => this.effectiveExpectedOdds(row),
+          formatter: (row) => this.formatNumber(row.planExpectedOdds),
         },
         {
           label: "预计回报",
-          prop: "effectiveExpectedReturn",
+          prop: "planExpectedReturn",
           minWidth: 110,
-          formatter: (row) => this.formatMoney(this.effectiveExpectedReturn(row)),
+          formatter: (row) => this.formatMoney(row.planExpectedReturn),
         },
         {
           label: "实际本金",
@@ -96,16 +96,6 @@ export default {
         return "-";
       }
       return formatMoneyDisplay(value);
-    },
-    effectiveExpectedOdds(row) {
-      const value = row.effectiveExpectedOdds ?? row.planExpectedOdds;
-      return value === null || value === undefined || value === "" ? "-" : value;
-    },
-    effectiveExpectedPrincipal(row) {
-      return row.effectiveExpectedPrincipal ?? row.planExpectedPrincipal ?? row.calculatedExpectedPrincipal;
-    },
-    effectiveExpectedReturn(row) {
-      return row.effectiveExpectedReturn ?? row.planExpectedReturn ?? row.calculatedExpectedReturn;
     },
     formatNumber(value) {
       return value === null || value === undefined || value === "" ? "-" : value;

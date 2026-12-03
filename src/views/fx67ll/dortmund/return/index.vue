@@ -973,7 +973,7 @@ export default {
         ? this.generationDetail : null;
     },
     isManualGeneration() {
-      return String(this.generationDetail.resultSource || '') === 'M';
+      return ['M', 'L'].includes(String(this.generationDetail.resultSource || ''));
     },
     showAiWorkflow() {
       // 待人工批次和人工来源批次都不展示自动AI工作流，避免详情页把人工任务误判为自动分析。
@@ -982,9 +982,9 @@ export default {
     },
     combinationIsManual() {
       const combinationSource = String(this.combinationDetail.resultSource || '');
-      if (combinationSource) return combinationSource === 'M';
+      if (combinationSource) return ['M', 'L'].includes(combinationSource);
       if (this.combinationBatchContext) {
-        return String(this.combinationBatchContext.resultSource || '') === 'M';
+        return ['M', 'L'].includes(String(this.combinationBatchContext.resultSource || ''));
       }
       return String(this.generationDetail.generationId || '') === String(this.combinationDetail.generationId || '')
         && this.isManualGeneration;
@@ -1281,7 +1281,10 @@ export default {
       if (value === "S") {
         return "主观模式";
       }
-      return value === "A" ? "AI 模式" : "-";
+      if (value === "A") {
+        return "AI 模式";
+      }
+      return value === "M" ? "方案手动补充" : "-";
     },
     formatGenerationStatus(value) {
       const statusMap = { 0: "处理中", 1: "成功", 2: "失败", 3: "待人工导入" };
@@ -1290,6 +1293,7 @@ export default {
     formatResultSource(value) {
       if (value === "A") return "自动AI";
       if (value === "M") return "人工AI";
+      if (value === "L") return "方案手动补充";
       return "-";
     },
     formatConfidence(value) {
@@ -1310,6 +1314,9 @@ export default {
     generationTaskType(row) {
       if (row && row.generationStatus === "2") {
         return { label: "自动失败可转人工", type: "danger" };
+      }
+      if (row && row.resultSource === "L") {
+        return { label: "方案手动补充", type: "success" };
       }
       if (row && row.resultSource === "M") {
         return row.generationStatus === "1"

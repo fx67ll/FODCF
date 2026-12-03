@@ -14,25 +14,23 @@
 
     <dortmund-detail-card v-if="hasImageQueryPermission" title="组合图片" icon="el-icon-picture-outline" tone="amber">
       <return-image-upload :combination-id="detail.combinationId || null" :images="detail.images || []"
-        :adopted-flag="detail.adoptedFlag || ''"
-        :can-upload="hasImageUploadPermission" @changed="refreshDetail(false)" />
+        :adopted-flag="detail.adoptedFlag || ''" :can-upload="hasImageUploadPermission"
+        @changed="refreshDetail(false)" />
     </dortmund-detail-card>
 
     <template slot="footer">
-      <el-tooltip :disabled="!detail.planLinked" content="已被方案计划引用的回报组合不能调整采用状态"
-        placement="top">
+      <el-tooltip :disabled="!detail.planLinked" content="已被方案计划引用的回报组合不能调整采用状态" placement="top">
         <span class="return-detail-review-action">
           <el-button type="success" plain icon="el-icon-check"
-            :disabled="Boolean(detail.planLinked) || detail.adoptedFlag === 'Y' || reviewing"
-            :loading="reviewing" v-hasPermi="['dortmund:return:review']" @click="submitReview('Y')">采用</el-button>
+            :disabled="Boolean(detail.planLinked) || detail.adoptedFlag === 'Y' || reviewing" :loading="reviewing"
+            v-hasPermi="['dortmund:return:review']" @click="submitReview('Y')">采用</el-button>
         </span>
       </el-tooltip>
-      <el-tooltip :disabled="!detail.planLinked" content="已被方案计划引用的回报组合不能调整为不采用"
-        placement="top">
+      <el-tooltip :disabled="!detail.planLinked" content="已被方案计划引用的回报组合不能调整为不采用" placement="top">
         <span class="return-detail-review-action">
           <el-button type="danger" plain icon="el-icon-close"
-            :disabled="Boolean(detail.planLinked) || detail.adoptedFlag !== 'Y' || reviewing"
-            :loading="reviewing" v-hasPermi="['dortmund:return:review']" @click="submitReview('N')">不采用</el-button>
+            :disabled="Boolean(detail.planLinked) || detail.adoptedFlag !== 'Y' || reviewing" :loading="reviewing"
+            v-hasPermi="['dortmund:return:review']" @click="submitReview('N')">不采用</el-button>
         </span>
       </el-tooltip>
       <el-button class="dortmund-theme-cancel" icon="el-icon-close" @click="drawerVisible = false">关闭</el-button>
@@ -104,7 +102,7 @@ export default {
     },
     isManual() {
       const source = String(this.detail.resultSource || this.batch.resultSource || "");
-      return source === "M";
+      return ["M", "L"].includes(source);
     },
     hasImageQueryPermission() {
       return checkPermi(["dortmund:return:image:query"]);

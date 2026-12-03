@@ -2,7 +2,7 @@
   <!-- 方案计划只读详情抽屉（数据由父页面拉取，摘要操作仍在抽屉底部完成） -->
   <dortmund-detail-drawer :visible.sync="drawerVisible" title="方案计划详情" :subtitle="'查看方案正文、关联比赛与摘要操作'"
     icon="el-icon-notebook-2" tone="green" size="900px" :loading="reviewLoading" feature="plan"
-    :shifted="combinationDetailVisible || matchDetailVisible">
+    :shifted="combinationDetailVisible || matchDetailVisible || manualDetailVisible">
     <dortmund-detail-card title="方案内容" icon="el-icon-document" tone="green">
       <div class="plan-detail-metric-groups">
         <section v-for="group in planMetricGroups" :key="group.key" class="plan-detail-metric-group"
@@ -81,8 +81,36 @@
         </el-table-column>
       </el-table>
     </dortmund-detail-card>
+
+    <dortmund-detail-card title="手动补充回报组合" icon="el-icon-magic-stick" tone="green"
+      :subtitle="`共 ${manualCombinationRows.length} 条，参与方案六项指标汇总`">
+      <el-table :data="manualCombinationRows" size="small" empty-text="暂无手动补充回报组合" class="plan-linked-table">
+        <el-table-column label="组合标题" prop="combinationTitle" min-width="160" show-overflow-tooltip />
+        <el-table-column label="组合倍率" prop="combinedOdds" width="92" align="center" />
+        <el-table-column label="预计回报" width="104" align="center">
+          <template slot-scope="scope">{{ formatMoneyDisplay(scope.row.estimatedReturn) }}</template>
+        </el-table-column>
+        <el-table-column label="实际回报" width="104" align="center">
+          <template slot-scope="scope">{{ formatMoneyDisplay(scope.row.actualReturn) }}</template>
+        </el-table-column>
+        <el-table-column label="场次" width="72" align="center">
+          <template slot-scope="scope">{{ (scope.row.matches || []).length }}</template>
+        </el-table-column>
+        <el-table-column label="凭证" width="72" align="center">
+          <template slot-scope="scope">{{ countManualImages(scope.row) }} 张</template>
+        </el-table-column>
+        <el-table-column label="操作" align="center" class-name="dortmund-action-column" width="104" fixed="right">
+          <template slot-scope="scope">
+            <dortmund-action-button label="详情" icon="el-icon-document" action="detail"
+              @click="openManualCombinationDetail(scope.row)" />
+          </template>
+        </el-table-column>
+      </el-table>
+    </dortmund-detail-card>
     <dortmund-return-combination-detail-drawer :visible.sync="combinationDetailVisible"
       :combination-id="selectedCombinationId" :snapshot="selectedCombination" :level="2" />
+    <dortmund-manual-combination-drawer :visible.sync="manualDetailVisible" mode="view" :plan-id="detailModel.planId"
+      :combination="selectedManualCombination" />
     <template slot="footer">
       <el-button v-if="hasSummaryPermission" type="primary" plain icon="el-icon-document-copy" :loading="summaryLoading"
         @click="$emit('copy-summary')">复制摘要</el-button>
@@ -102,6 +130,8 @@ import DortmundVerificationStatusTag
 import DortmundActionButton from "@/views/fx67ll/dortmund/other/component/DortmundActionButton/index";
 import DortmundOddsStatisticsPanel
   from "@/views/fx67ll/dortmund/other/component/DortmundOddsStatisticsPanel/index";
+import DortmundManualCombinationDrawer
+  from "@/views/fx67ll/dortmund/other/component/DortmundManualCombinationDrawer/index";
 import { getCombination, verifyCombination } from "@/api/fx67ll/dortmund/returnCombination";
 import { formatMoneyDisplay } from "@/utils/fx67ll/utils";
 import { formatAuditActor } from "@/views/fx67ll/dortmund/other/utils/audit";
@@ -117,6 +147,7 @@ export default {
     DortmundVerificationStatusTag,
     DortmundActionButton,
     DortmundOddsStatisticsPanel,
+    DortmundManualCombinationDrawer,
   },
   data() {
     return {
@@ -126,6 +157,8 @@ export default {
       combinationDetailVisible: false,
       selectedCombinationId: null,
       selectedCombination: null,
+      manualDetailVisible: false,
+      selectedManualCombination: {},
       matchDetailVisible: false,
       verifyingId: null,
     };
@@ -133,9 +166,9 @@ export default {
   computed: {
     planExpectedMetrics() {
       return [
-        { label: '预计本金', value: this.formatAmountZero(this.detailModel.effectiveExpectedPrincipal ?? this.detailModel.planExpectedPrincipal ?? this.detailModel.calculatedExpectedPrincipal) },
-        { label: '预计倍率', value: this.displayNumber(this.detailModel.effectiveExpectedOdds ?? this.detailModel.planExpectedOdds) },
-        { label: '预计回报', value: this.formatAmountZero(this.detailModel.effectiveExpectedReturn ?? this.detailModel.planExpectedReturn ?? this.detailModel.calculatedExpectedReturn) },
+        { label: '预计本金', value: this.formatAmountZero(this.detailModel.planExpectedPrincipal) },
+        { label: '预计倍率', value: this.displayNumber(this.detailModel.planExpectedOdds) },
+        { label: '预计回报', value: this.formatAmountZero(this.detailModel.planExpectedReturn) },
       ];
     },
     planActualMetrics() {
@@ -151,13 +184,16 @@ export default {
         { key: 'actual', title: '实际口径', note: '结算后的真实数据', icon: 'el-icon-finished', items: this.planActualMetrics },
       ];
     },
+    manualCombinationRows() {
+      return Array.isArray(this.detailModel.manualCombinations) ? this.detailModel.manualCombinations : [];
+    },
     planContextItems() {
       // 关联比赛之后紧接着展示组合数量和记录更新人，便于从方案摘要直接核对关联规模与最近维护者。
-      const combinationCount = Array.isArray(this.detailModel.combinationIds)
+      const regularCount = Array.isArray(this.detailModel.combinationIds)
         ? this.detailModel.combinationIds.length : this.combinationRows.length;
       return [
         { label: '关联比赛', value: (this.detailModel.matches || []).length + ' 场', icon: 'el-icon-football' },
-        { label: '关联回报组合', value: combinationCount + ' 条', icon: 'el-icon-connection' },
+        { label: '关联回报组合', value: `${regularCount} + ${this.manualCombinationRows.length} 条`, icon: 'el-icon-connection' },
         { label: '记录更新人', value: formatAuditActor(this.detailModel.updateBy), icon: 'el-icon-user' },
         { label: '最近更新', value: this.parseTime(this.detailModel.updateTime, '{y}-{m}-{d} {h}:{i}:{s}') || '-', icon: 'el-icon-refresh' },
       ];
@@ -257,6 +293,13 @@ export default {
       this.selectedCombination = { ...row };
       this.selectedCombinationId = row.combinationId;
       this.combinationDetailVisible = true;
+    },
+    openManualCombinationDetail(row) {
+      this.selectedManualCombination = { ...(row || {}) };
+      this.manualDetailVisible = true;
+    },
+    countManualImages(row) {
+      return (row.matches || []).reduce((total, item) => total + ((item.images || []).length), 0);
     },
     // 方案详情内快捷核验：确认后按当前赛果重新核验，并把最新状态合并回当前行。
     quickVerify(row) {

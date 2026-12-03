@@ -9,13 +9,13 @@
         </div>
         <div class="plan-card-metrics">
           <span class="plan-card-metric is-expected">
-            <span>预计本金</span><strong>{{ formatAmount(effectivePrincipal(plan)) }}</strong>
+            <span>预计本金</span><strong>{{ formatAmount(expectedPrincipal(plan)) }}</strong>
           </span>
           <span class="plan-card-metric is-expected is-rate">
-            <span>预计倍率</span><strong>{{ displayNumber(effectiveOdds(plan)) }}</strong>
+            <span>预计倍率</span><strong>{{ displayNumber(expectedOdds(plan)) }}</strong>
           </span>
           <span class="plan-card-metric is-expected">
-            <span>预计回报</span><strong>{{ formatAmount(effectiveReturn(plan)) }}</strong>
+            <span>预计回报</span><strong>{{ formatAmount(expectedReturn(plan)) }}</strong>
           </span>
           <span class="plan-card-metric is-actual">
             <span>实际本金</span><strong>{{ formatAmount(plan.planActualPrincipal) }}</strong>
@@ -97,15 +97,6 @@ function isEmptyNumericValue(value) {
   return text === "" || text === "-";
 }
 
-function firstFilledValue(...values) {
-  for (const value of values) {
-    if (!isEmptyNumericValue(value)) {
-      return value;
-    }
-  }
-  return null;
-}
-
 export default {
   name: "PlanCardPane",
   components: { DortmundActionButton, DortmundVerificationStatusTag },
@@ -134,16 +125,14 @@ export default {
       const awayText = match.awayTeamName || "客队";
       return `${homeText} vs ${awayText}`;
     },
-    effectiveOdds(plan) {
-      return firstFilledValue(plan.effectiveExpectedOdds, plan.planExpectedOdds);
+    expectedOdds(plan) {
+      return plan.planExpectedOdds;
     },
-    effectivePrincipal(plan) {
-      return firstFilledValue(plan.effectiveExpectedPrincipal, plan.planExpectedPrincipal,
-        plan.calculatedExpectedPrincipal);
+    expectedPrincipal(plan) {
+      return plan.planExpectedPrincipal;
     },
-    effectiveReturn(plan) {
-      return firstFilledValue(plan.effectiveExpectedReturn, plan.planExpectedReturn,
-        plan.calculatedExpectedReturn);
+    expectedReturn(plan) {
+      return plan.planExpectedReturn;
     },
     matchCount(plan) {
       return Array.isArray(plan.matches) ? plan.matches.length : 0;
