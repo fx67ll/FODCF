@@ -1,5 +1,5 @@
 <template>
-  <section class='dortmund-detail-card' :data-tone='tone' :data-feature='feature'>
+  <section class='dortmund-detail-card' :data-tone='tone' :data-feature='feature' :data-icon-variant='iconVariant'>
     <div class='dortmund-detail-card-head'>
       <span class='dortmund-detail-card-icon'><i :class='icon'></i></span>
       <div class='dortmund-detail-card-copy'>
@@ -31,6 +31,11 @@ export default {
     icon: {
       type: String,
       default: 'el-icon-document',
+    },
+    iconVariant: {
+      type: String,
+      default: 'default',
+      validator: (value) => ['default', 'voucher'].includes(value),
     },
     tone: {
       type: String,
@@ -105,6 +110,26 @@ export default {
 
   i {
     font-size: 14px;
+  }
+}
+
+/* 凭证图标沿用回报组合详情页的暖色图标片；默认图标片继续服务普通详情分区。 */
+.dortmund-detail-card[data-icon-variant='voucher'] {
+  .dortmund-detail-card-icon {
+    color: #916b2c;
+    background: linear-gradient(145deg, #fffaf0 0%, #f5f9ee 100%);
+    border: 1px solid rgba(155, 111, 40, .16);
+    border-radius: 10px;
+    box-shadow: 0 4px 10px rgba(126, 95, 38, .08), inset 0 1px 0 rgba(255, 255, 255, .94);
+
+    i {
+      font-size: 15px;
+      transition: transform .24s cubic-bezier(.22, .8, .32, 1);
+    }
+  }
+
+  .dortmund-detail-card-head:hover .dortmund-detail-card-icon i {
+    transform: rotate(-5deg) scale(1.06);
   }
 }
 

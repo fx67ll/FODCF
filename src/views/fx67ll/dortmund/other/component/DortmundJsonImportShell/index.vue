@@ -158,7 +158,8 @@
       </footer>
 
       <!-- 勾选只改变本地预览状态；必须经过该确认步骤才会调用导入接口。 -->
-      <el-dialog title="确认导入" :visible.sync="confirmVisible" width="min(520px, 92vw)" append-to-body
+      <el-dialog title="确认导入" :visible.sync="confirmVisible" width="min(520px, 92vw)"
+        :style="`top: ${getDialogVerticalOffset(290)}`" append-to-body
         custom-class="dortmund-json-import-confirm-dialog" :close-on-click-modal="false"
         :close-on-press-escape="!importing">
         <div class="json-import-confirm">
@@ -183,6 +184,8 @@
 </template>
 
 <script>
+import { getDialogVerticalOffset } from "@/utils/fx67ll/utils";
+
 export default {
   name: "DortmundJsonImportShell",
   props: {
@@ -190,7 +193,7 @@ export default {
     title: { type: String, required: true },
     subtitle: { type: String, default: "" },
     icon: { type: String, default: "el-icon-upload2" },
-    size: { type: String, default: "1080px" },
+    size: { type: String, default: "1200px" },
     entityLabel: { type: String, required: true },
     introTitle: { type: String, required: true },
     introDescription: { type: String, required: true },
@@ -258,6 +261,10 @@ export default {
     window.removeEventListener("resize", this.handleResize);
   },
   methods: {
+    // 代理工具函数
+    getDialogVerticalOffset(offset) {
+      return getDialogVerticalOffset(offset);
+    },
     handleResize() {
       this.viewportWidth = window.innerWidth;
     },

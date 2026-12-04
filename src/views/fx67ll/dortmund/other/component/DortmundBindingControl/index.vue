@@ -1,9 +1,9 @@
 <template>
   <div class="dortmund-binding-control">
-    <el-input :value="displayText" readonly :disabled="disabled" :placeholder="placeholder" :prefix-icon="inputIcon"
-      @click="handleSelect" />
+    <el-input :value="displayText" class="dortmund-clickable-input" readonly :disabled="disabled"
+      :placeholder="placeholder" :prefix-icon="inputIcon" @click="handleSelect" />
     <el-button type="success" plain :icon="selectIcon" :disabled="disabled" @click="handleSelect">{{ selectLabel
-    }}</el-button>
+      }}</el-button>
     <el-button v-if="showCreate" type="text" class="dortmund-theme-text binding-control-create"
       icon="el-icon-circle-plus-outline" :disabled="createDisabled" @click="$emit('create')">{{ createLabel
       }}</el-button>

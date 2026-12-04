@@ -10,24 +10,22 @@
       :selected-count="selectedCount" has-backend-validation :backend-validating="backendValidating"
       :backend-validated="backendValidated" @raw-input="markDirty" @source-type-change="handleSourceTypeChange"
       @file-change="handleFileChange" @clear="clearSource" @parse="parseJson" @backend-validate="validateOnBackend"
-      @select-all="selectAllValid" @clear-selection="clearSelection" @import="submitImport"
-      @closed="resetDrawer">
+      @select-all="selectAllValid" @clear-selection="clearSelection" @import="submitImport" @closed="resetDrawer">
       <template slot="custom-actions">
         <div class="match-import-action-gate">
           <!-- 唯一类型入口：选定后三个动作统一跟随当前类型，不再为每个按钮单独维护类型。 -->
           <dortmund-prompt-type-menu title="选择导入类型" subtitle="先确定本次操作范围，再使用模板、提示词和字段说明"
             tip="切换类型会同步模板、字段说明、预览列与提交接口；已输入的内容需要按新类型重新导入。"
-            :button-label="selectedImportType ? activeImportTypeLabel : '选择导入类型'"
-            button-icon="el-icon-s-operation" button-type="danger"
-            :options="promptTypeOptions" :disabled="importing" @select="handleImportTypeSelect" />
+            :button-label="selectedImportType ? activeImportTypeLabel : '选择导入类型'" button-icon="el-icon-s-operation"
+            button-type="danger" :options="promptTypeOptions" :disabled="importing" @select="handleImportTypeSelect" />
           <transition name="match-import-actions">
             <div v-if="selectedImportType" class="match-import-action-group">
               <el-button size="mini" class="json-import-tool-btn is-template" type="primary" plain
                 icon="el-icon-download" :disabled="importing" @click="downloadTemplate">下载 JSON 模板</el-button>
               <el-button size="mini" class="json-import-tool-btn is-prompt" type="success" plain icon="el-icon-view"
                 :disabled="importing" @click="handleShowPrompt">查看 AI 采集提示词</el-button>
-              <el-button size="mini" class="json-import-tool-btn is-format" type="warning" plain
-                icon="el-icon-tickets" :disabled="importing" @click="formatVisible = true">字段格式说明</el-button>
+              <el-button size="mini" class="json-import-tool-btn is-format" type="warning" plain icon="el-icon-tickets"
+                :disabled="importing" @click="formatVisible = true">字段格式说明</el-button>
             </div>
           </transition>
         </div>
@@ -81,12 +79,12 @@
         <el-table v-else ref="previewTable" :data="parsedRows" size="mini" border max-height="430" row-key="rowKey"
           class="json-import-table json-import-match-table" :row-class-name="rowClassName"
           @selection-change="handleSelectionChange">
-          <el-table-column type="selection" width="46" align="center" :selectable="isRowSelectable" />
-          <el-table-column label="#" prop="sequence" width="48" align="center" />
-          <el-table-column label="赛季（后端采用）" prop="seasonName" min-width="170" show-overflow-tooltip>
+          <el-table-column type="selection" width="40" align="center" :selectable="isRowSelectable" />
+          <el-table-column label="#" prop="sequence" width="40" align="center" />
+          <el-table-column label="赛季(后端自动解析)" prop="seasonName" min-width="150" show-overflow-tooltip>
             <template slot-scope="scope">{{ scope.row.seasonName || "校验后自动采用" }}</template>
           </el-table-column>
-          <el-table-column label="对阵与球队匹配" min-width="390">
+          <el-table-column label="对阵与球队匹配" min-width="330">
             <template slot-scope="scope">
               <div class="match-import-team-cell" :class="teamMatchClass(scope.row, 'home')">
                 <span class="match-import-team-side">主</span>
@@ -129,11 +127,10 @@
             </template>
           </el-table-column>
           <el-table-column label="开球时间" prop="matchTime" width="150" align="center" />
-          <el-table-column label="球队主场" prop="matchVenue" min-width="150" show-overflow-tooltip />
-          <el-table-column label="倍率结果" prop="multiplierResult" min-width="130" show-overflow-tooltip>
+          <el-table-column label="倍率结果" prop="multiplierResult" min-width="120" show-overflow-tooltip>
             <template slot-scope="scope">{{ scope.row.multiplierResult || "未登记" }}</template>
           </el-table-column>
-          <el-table-column label="倍率记录" width="96" align="center">
+          <el-table-column label="倍率记录" width="80" align="center">
             <template slot-scope="scope">{{ scope.row.multipliers.length }} 条</template>
           </el-table-column>
           <el-table-column label="校验状态" width="100" align="center">
@@ -193,8 +190,9 @@
       @confirm="handleManualTeamConfirm" />
 
     <!-- 相似球队只作推荐，必须经过该独立确认步骤才会改写预览和最终提交编码。 -->
-    <el-dialog title="确认采用相似球队" :visible.sync="fuzzyConfirmVisible" width="min(560px, 92vw)" append-to-body
-      custom-class="dortmund-match-fuzzy-confirm" :close-on-click-modal="false">
+    <el-dialog title="确认采用相似球队" :visible.sync="fuzzyConfirmVisible" width="min(560px, 92vw)"
+      :style="`top: ${getDialogVerticalOffset(450)}`" append-to-body custom-class="dortmund-match-fuzzy-confirm"
+      :close-on-click-modal="false">
       <div v-if="fuzzyConfirmContext.candidate" class="match-import-fuzzy-confirm">
         <div class="match-import-fuzzy-lead">
           <span class="match-import-fuzzy-mark"><i class="el-icon-magic-stick"></i></span>
@@ -235,6 +233,8 @@
 </template>
 
 <script>
+import { getDialogVerticalOffset } from "@/utils/fx67ll/utils";
+
 import {
   importMatchJson,
   importMatchResultJson,
@@ -250,6 +250,7 @@ import {
   buildDortmundMatchResultImportPrompt,
   buildDortmundMatchResultImportTemplate,
 } from "@/views/fx67ll/dortmund/other/config/moduleConfig";
+
 import DortmundJsonImportShell from "@/views/fx67ll/dortmund/other/component/DortmundJsonImportShell/index";
 import DortmundImportAuxiliaryDrawer
   from "@/views/fx67ll/dortmund/other/component/DortmundImportAuxiliaryDrawer/index";
@@ -522,6 +523,10 @@ export default {
     },
   },
   methods: {
+    // 代理工具函数
+    getDialogVerticalOffset(offset) {
+      return getDialogVerticalOffset(offset);
+    },
     // 三个顶部动作只读取当前唯一类型，避免模板、提示词、字段说明与提交接口使用不同模式。
     resolveAuxiliaryMeta(type) {
       if (type === "result") {
@@ -1369,14 +1374,14 @@ export default {
   transition: color .18s ease, border-color .18s ease, background-color .18s ease,
     box-shadow .18s ease, transform .18s ease;
 
-  ::v-deep > span {
+  ::v-deep>span {
     display: inline-flex;
     gap: 5px;
     align-items: center;
     margin-left: 0;
   }
 
-  ::v-deep > i {
+  ::v-deep>i {
     margin-right: 5px;
     font-size: 13px;
     line-height: 1;

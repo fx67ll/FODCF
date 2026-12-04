@@ -299,7 +299,7 @@ export default {
       this.manualDetailVisible = true;
     },
     countManualImages(row) {
-      return (row.matches || []).reduce((total, item) => total + ((item.images || []).length), 0);
+      return Array.isArray(row.images) ? row.images.length : 0;
     },
     // 方案详情内快捷核验：确认后按当前赛果重新核验，并把最新状态合并回当前行。
     quickVerify(row) {

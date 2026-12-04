@@ -13,7 +13,7 @@
           <p>球队编码创建后不可修改；被比赛引用时建议停用而非删除</p>
         </div>
       </div>
-      <el-button type="text" class="dortmund-theme-text team-edit-back" icon="el-icon-back"
+      <el-button type="text" class="dortmund-theme-text dortmund-back-button team-edit-back" icon="el-icon-back"
         @click="$emit('back')">返回总览</el-button>
     </div>
 
@@ -175,7 +175,7 @@
     <div class="team-edit-footer">
       <el-button type="success" class="dortmund-theme-confirm" :loading="submitting" @click="submitEditForm">保
         存</el-button>
-      <el-button class="dortmund-theme-cancel" @click="$emit('back')">返回总览</el-button>
+      <el-button class="dortmund-theme-cancel dortmund-back-button" @click="$emit('back')">返回总览</el-button>
     </div>
 
     <dortmund-info-point-form-dialog :visible.sync="draftVisible" :value="draftForm"

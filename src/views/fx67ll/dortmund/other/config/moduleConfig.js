@@ -1420,6 +1420,8 @@ export const DORTMUND_LIMITS = Object.freeze({
   oddsRemark: 1023,
   planContent: 1023,
   planRemark: 1023,
+  // 与 dortmund_return_combination.combination_title varchar(233) 及后端标题上限保持一致。
+  combinationTitle: 233,
   extraRemark: 1023,
   extraMoney: 23,
   extraMergeCount: 23,

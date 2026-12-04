@@ -10,7 +10,7 @@
       <section class="extra-entry-hero">
         <div class="extra-entry-hero-main">
           <div class="extra-entry-hero-icon">
-            <i class="el-icon-coin"></i>
+            <i class="el-icon-wallet"></i>
           </div>
           <div class="extra-entry-hero-copy">
             <div class="extra-entry-eyebrow">
@@ -21,9 +21,9 @@
             <p>{{ pageSubtitle }}</p>
           </div>
         </div>
-        <el-button type="text" class="dortmund-theme-text extra-entry-hero-back" icon="el-icon-back"
-          :disabled="submitting" @click="handleCancel">
-          返回列表
+        <el-button type="text" class="dortmund-theme-text dortmund-back-button extra-entry-hero-back"
+          icon="el-icon-back" :disabled="submitting" @click="handleCancel">
+          返回总览
         </el-button>
       </section>
 
@@ -41,8 +41,8 @@
                     <h2>上次记录参考</h2>
                     <p>{{ parseTime(preExtraData.createTime, "{y}-{m}-{d} {h}:{i}:{s}") }} 已带入本次表单</p>
                   </div>
-                  <el-button type="text" class="dortmund-theme-text" icon="el-icon-refresh-right"
-                    @click="handleRestorePreExtra">恢复参考值</el-button>
+                  <el-button type="text" class="dortmund-theme-text extra-entry-inline-action"
+                    icon="el-icon-refresh-right" @click="handleRestorePreExtra">恢复参考值</el-button>
                 </div>
                 <div class="reference-metrics">
                   <div class="reference-metric">
@@ -91,7 +91,7 @@
                   <h2>金额与盈亏</h2>
                   <p>金额联动自动推算，落袋金额独立录入</p>
                 </div>
-                <el-button type="text" class="dortmund-theme-text" icon="el-icon-refresh-left"
+                <el-button type="text" class="dortmund-theme-text extra-entry-inline-action" icon="el-icon-refresh-left"
                   @click="handleResetHistoricalData">重置初始值</el-button>
               </div>
 
@@ -398,7 +398,7 @@ export default {
       return this.extraId == null;
     },
     pageTitle() {
-      return this.isAdd ? "新增外快盈亏记录" : "修订外快盈亏记录";
+      return this.isAdd ? "录入外快盈亏记录" : "修订外快盈亏记录";
     },
     pageSubtitle() {
       return this.isAdd
@@ -1029,6 +1029,7 @@ export default {
 }
 
 .extra-entry-hero-icon {
+  position: relative;
   display: grid;
   flex-shrink: 0;
   place-items: center;
@@ -1036,10 +1037,31 @@ export default {
   height: 46px;
   margin-right: 14px;
   font-size: 22px;
-  color: #fff;
-  background: linear-gradient(135deg, #4bd98a 0%, #27ad60 100%);
+  color: #218f57;
+  background: linear-gradient(145deg, rgba(240, 252, 245, 0.98) 0%, rgba(219, 246, 230, 0.94) 100%);
+  border: 1px solid rgba(46, 204, 113, 0.24);
   border-radius: 14px;
-  box-shadow: 0 10px 22px rgba(46, 204, 113, 0.27);
+  box-shadow: 0 9px 20px rgba(46, 204, 113, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  animation: extraHeroIconFloat 2.8s ease-in-out infinite;
+
+  &::after {
+    position: absolute;
+    inset: -4px;
+    content: "";
+    pointer-events: none;
+    border: 1px solid rgba(46, 204, 113, 0.24);
+    border-radius: 18px;
+    animation: extraHeroIconHalo 2.8s ease-out infinite;
+  }
+
+  i {
+    transition: transform 0.24s ease;
+  }
+
+  &:hover i {
+    color: #167c49;
+    transform: rotate(-7deg) scale(1.08);
+  }
 }
 
 .extra-entry-hero-copy {
@@ -1059,11 +1081,13 @@ export default {
 }
 
 .extra-entry-eyebrow-dot {
-  width: 6px;
-  height: 6px;
+  position: relative;
+  width: 8px;
+  height: 8px;
   background: var(--extra-green);
   border-radius: 50%;
-  box-shadow: 0 0 0 4px rgba(46, 204, 113, 0.1);
+  box-shadow: 0 0 0 4px rgba(46, 204, 113, 0.16), 0 0 12px rgba(46, 204, 113, 0.36);
+  animation: extraHeroDotPulse 2.1s ease-in-out infinite;
 }
 
 .extra-entry-hero h1 {
@@ -1088,6 +1112,11 @@ export default {
   grid-template-columns: minmax(0, 1fr) 330px;
   gap: 18px;
   align-items: start;
+}
+
+aside {
+  padding: 0 !important;
+  background-color: #fff !important;
 }
 
 .extra-entry-main,
@@ -1171,6 +1200,45 @@ export default {
   font-size: 11px;
   line-height: 1.5;
   color: #8a9892;
+}
+
+/* 卡片内文字动作扩大为胶囊热区，命中范围覆盖图标和文字，并保留轻量悬浮反馈。 */
+.extra-entry-inline-action.el-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 10px;
+  margin: -4px -10px -4px 0;
+  overflow: hidden;
+  border-radius: 999px;
+  transition: color .2s ease, background-color .2s ease, transform .22s cubic-bezier(.22, .8, .32, 1),
+    box-shadow .22s ease;
+
+  &::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+    background: radial-gradient(circle at 20% 50%, rgba(46, 204, 113, .14), transparent 62%);
+    opacity: 0;
+    transition: opacity .22s ease;
+  }
+
+  &:hover,
+  &:focus {
+    color: #218b54;
+    background: #edf9f2;
+    box-shadow: 0 5px 13px rgba(46, 148, 95, .12);
+    transform: translateY(-1px);
+
+    &::after {
+      opacity: 1;
+    }
+  }
+
+  &:active {
+    transform: translateY(0) scale(.97);
+  }
 }
 
 .reference-card {
@@ -1390,9 +1458,9 @@ export default {
 .snapshot-card {
   padding: 20px;
   overflow: hidden;
-  background: linear-gradient(145deg, #ffffff 0%, #f4fcf7 54%, #eef9f4 100%);
-  border-color: #d5ece0;
-  box-shadow: 0 16px 34px rgba(46, 204, 113, 0.11);
+  background: linear-gradient(150deg, #ffffff 0%, #fbfefc 62%, #f7fcf9 100%);
+  border-color: #dceee4;
+  box-shadow: 0 14px 30px rgba(46, 204, 113, 0.08);
   animation-delay: 0.06s;
 }
 
@@ -1402,7 +1470,7 @@ export default {
   right: -90px;
   width: 230px;
   height: 230px;
-  background: radial-gradient(circle, rgba(46, 204, 113, 0.18), rgba(46, 204, 113, 0) 68%);
+  background: radial-gradient(circle, rgba(46, 204, 113, 0.1), rgba(46, 204, 113, 0) 68%);
   border-radius: 50%;
   pointer-events: none;
   animation: extraAuraBreathe 5s ease-in-out infinite;
@@ -1725,6 +1793,46 @@ export default {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes extraHeroIconFloat {
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes extraHeroIconHalo {
+
+  0%,
+  100% {
+    opacity: 0.42;
+    transform: scale(0.96);
+  }
+
+  50% {
+    opacity: 0.08;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes extraHeroDotPulse {
+
+  0%,
+  100% {
+    box-shadow: 0 0 0 4px rgba(46, 204, 113, 0.16), 0 0 12px rgba(46, 204, 113, 0.36);
+    transform: scale(1);
+  }
+
+  50% {
+    box-shadow: 0 0 0 9px rgba(46, 204, 113, 0.01), 0 0 17px 3px rgba(46, 204, 113, 0.26);
+    transform: scale(1.2);
   }
 }
 

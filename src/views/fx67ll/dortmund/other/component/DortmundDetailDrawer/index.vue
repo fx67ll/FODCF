@@ -10,6 +10,9 @@
           <h2>{{ title }}</h2>
           <p v-if='subtitle'>{{ subtitle }}</p>
         </div>
+        <div v-if='$slots["header-actions"]' class='dortmund-detail-actions'>
+          <slot name='header-actions'></slot>
+        </div>
         <el-button type='text' class='dortmund-detail-close' icon='el-icon-close' aria-label='关闭详情'
           @click='closeDrawer' />
       </header>
@@ -129,6 +132,7 @@ export default {
       if (this.$refs.content) {
         this.$refs.content.scrollTop = 0;
       }
+      this.$emit('opened');
     },
     handleClosed() {
       this.$emit('closed');
@@ -273,6 +277,24 @@ export default {
 
   &:active {
     transform: rotate(90deg) scale(.92);
+  }
+}
+
+.dortmund-detail-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+  margin-left: 8px;
+}
+
+@media (max-width: 767px) {
+  .dortmund-detail-actions {
+    width: 100%;
+    justify-content: flex-start;
+    margin: 8px 0 0;
   }
 }
 

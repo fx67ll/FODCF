@@ -14,7 +14,7 @@
           <p>绑定赛季与至少一支球队，适用于长期有效的赛季球队类信息</p>
         </div>
       </div>
-      <el-button type="text" class="dortmund-theme-text info-edit-hero-back" icon="el-icon-back"
+      <el-button type="text" class="dortmund-theme-text dortmund-back-button info-edit-hero-back" icon="el-icon-back"
         @click="handleBackToList">返回总览</el-button>
     </div>
 
@@ -25,7 +25,7 @@
     <div class="info-edit-footer">
       <el-button type="success" class="dortmund-theme-confirm" :loading="submitting" @click="submitEditForm">保
         存</el-button>
-      <el-button class="dortmund-theme-cancel" @click="handleBackToList">返回总览</el-button>
+      <el-button class="dortmund-theme-cancel dortmund-back-button" @click="handleBackToList">返回总览</el-button>
     </div>
 
     <dortmund-team-selector-modal :visible.sync="teamSelectorVisible" multiple :selected-items="selectedTeams"

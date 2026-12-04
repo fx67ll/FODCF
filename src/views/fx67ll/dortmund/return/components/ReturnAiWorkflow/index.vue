@@ -45,8 +45,8 @@
       </div>
       <el-table :data="coverageRows" size="mini" border max-height="320" class="wf-coverage-table"
         empty-text="暂无比赛覆盖数据">
-        <el-table-column label="比赛" prop="matchLabel" min-width="300" show-overflow-tooltip />
-        <el-table-column label="球队标签" prop="teamTags" min-width="300" show-overflow-tooltip />
+        <el-table-column label="比赛" prop="matchLabel" width="320" show-overflow-tooltip />
+        <el-table-column label="球队标签" prop="teamTags" width="262" show-overflow-tooltip />
         <el-table-column label="规划查询" width="100" align="center">
           <template slot-scope="scope">
             <el-tag :type="scope.row.plannedQueries ? 'success' : 'info'" size="mini">
@@ -61,7 +61,7 @@
             <span :class="{ 'wf-usage-hot': scope.row.candidateUsage > 0 }">{{ scope.row.candidateUsage }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="规划目的" prop="queryPurpose" min-width="100" show-overflow-tooltip />
+        <el-table-column label="规划目的" prop="queryPurpose" width="120" show-overflow-tooltip />
       </el-table>
     </div>
 

@@ -12,7 +12,7 @@
           <p>按基础信息、同步倍率和关联信息点分区维护比赛资料</p>
         </div>
       </div>
-      <el-button type="text" class="dortmund-theme-text match-edit-hero-back" icon="el-icon-back"
+      <el-button type="text" class="dortmund-theme-text dortmund-back-button match-edit-hero-back" icon="el-icon-back"
         @click="handleBackToList">返回总览</el-button>
     </div>
 
@@ -247,7 +247,7 @@
     <div class="match-edit-footer">
       <el-button type="success" class="dortmund-theme-confirm" :loading="submitting" @click="submitEditForm">保
         存</el-button>
-      <el-button class="dortmund-theme-cancel" @click="handleBackToList">返回总览</el-button>
+      <el-button class="dortmund-theme-cancel dortmund-back-button" @click="handleBackToList">返回总览</el-button>
     </div>
     <dortmund-team-selector-modal :visible.sync="teamSelectorVisible"
       :selected-items="teamSelectorSide === 'home' ? [selectedHomeTeam] : [selectedAwayTeam]"

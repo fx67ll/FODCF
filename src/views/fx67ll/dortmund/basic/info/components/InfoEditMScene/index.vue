@@ -15,7 +15,7 @@
           <p>绑定单场比赛，适用于围绕该场比赛的临时性信息</p>
         </div>
       </div>
-      <el-button type="text" class="dortmund-theme-text info-edit-hero-back" icon="el-icon-back"
+      <el-button type="text" class="dortmund-theme-text dortmund-back-button info-edit-hero-back" icon="el-icon-back"
         @click="handleBackToList">返回总览
       </el-button>
     </div>
@@ -205,7 +205,7 @@
     <div class="info-edit-footer">
       <el-button type="success" class="dortmund-theme-confirm" :loading="submitting" @click="submitEditForm">保
         存</el-button>
-      <el-button class="dortmund-theme-cancel" @click="handleBackToList">返回总览</el-button>
+      <el-button class="dortmund-theme-cancel dortmund-back-button" @click="handleBackToList">返回总览</el-button>
     </div>
 
     <dortmund-match-selector-modal :visible.sync="matchSelectorVisible"

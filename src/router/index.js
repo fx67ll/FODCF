@@ -227,6 +227,46 @@ export const dynamicRoutes = [
       },
     ],
   },
+  {
+    path: "/dortmund/plan-create",
+    component: Layout,
+    hidden: true,
+    permissions: ["dortmund:plan:add"],
+    children: [
+      {
+        path: "index",
+        component: () => import("@/views/fx67ll/dortmund/plan/index"),
+        name: "DortmundPlanCreate",
+        meta: {
+          title: "新建方案计划",
+          activeMenu: "/ai/solution/plan",
+          // 每次新建方案计划都保留独立标签页，允许同时编写多个方案。
+          allowDuplicateTab: true,
+          noCache: true,
+        },
+      },
+    ],
+  },
+  {
+    path: "/dortmund/plan-edit",
+    component: Layout,
+    hidden: true,
+    permissions: ["dortmund:plan:edit"],
+    children: [
+      {
+        path: "index",
+        component: () => import("@/views/fx67ll/dortmund/plan/index"),
+        name: "DortmundPlanEdit",
+        meta: {
+          title: "修改方案计划",
+          activeMenu: "/ai/solution/plan",
+          // 每次修改方案计划保留独立标签页实例，支持并行编辑多个方案。
+          allowDuplicateTab: true,
+          noCache: true,
+        },
+      },
+    ],
+  },
 ];
 
 // 防止连续点击多次路由报错

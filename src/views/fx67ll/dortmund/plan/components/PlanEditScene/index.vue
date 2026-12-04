@@ -5,14 +5,18 @@
     <div class="plan-edit-hero">
       <div class="plan-edit-hero-left">
         <div class="plan-edit-hero-icon">
-          <i class="el-icon-notebook-2"></i>
+          <i class="el-icon-document"></i>
         </div>
         <div class="plan-edit-hero-text">
+          <div class="plan-edit-hero-eyebrow">
+            <span class="plan-edit-hero-dot"></span>
+            {{ editMode === "add" ? "新建记录" : "编辑记录" }}
+          </div>
           <h2>{{ editMode === "add" ? "编写方案计划" : "修改方案计划" }}</h2>
           <p>填写正文后关联已采用回报组合，系统自动派生比赛并汇总金额</p>
         </div>
       </div>
-      <el-button type="text" class="dortmund-theme-text plan-edit-hero-back" icon="el-icon-back"
+      <el-button type="text" class="dortmund-theme-text dortmund-back-button plan-edit-hero-back" icon="el-icon-back"
         @click="handleBackToList">返回总览
       </el-button>
     </div>
@@ -68,99 +72,95 @@
             </el-row>
           </div>
 
-          <!-- 分区二：实际数据（必填，可由关联组合带出；用户手工编辑后，关联组合增删改仍会覆盖） -->
-          <div class="plan-edit-card plan-finance-card">
-            <div class="plan-finance-head">
-              <span class="plan-finance-step">01</span>
-              <div class="plan-finance-copy">
-                <strong>实际数据</strong>
-                <small>可由关联组合的完整实际口径自动带出；手工编辑后暂停自动覆盖，后续新增、编辑或移除关联组合时会重新汇总并覆盖</small>
+          <!-- 分区二、三：实际与预计口径并排展示，便于对照登记结算事实和预估口径。 -->
+          <div class="plan-finance-row">
+            <!-- 实际数据（必填，仅登记结算事实，重新计算不会覆盖） -->
+            <div class="plan-edit-card plan-finance-card">
+              <div class="plan-finance-head">
+                <span class="plan-finance-step">01</span>
+                <div class="plan-finance-copy">
+                  <strong>实际数据</strong>
+                  <small>可由关联组合的完整实际口径自动带出；手工编辑后暂停自动覆盖，关联组合增删改后重新汇总并覆盖六项</small>
+                </div>
+                <span class="plan-finance-tag is-required">必填</span>
               </div>
-              <span class="plan-finance-tag is-required">必填</span>
+              <el-row :gutter="20">
+                <!-- 实际本金独占一行，保证长金额在窄卡片内仍然完整可读。 -->
+                <el-col :span="24">
+                  <el-form-item prop="planActualPrincipal" label-width="auto">
+                    <template slot="label">
+                      <dortmund-form-label label="方案实际本金" />
+                    </template>
+                    <el-input :value="editForm.planActualPrincipal"
+                      @input="handlePlanActualInput('planActualPrincipal', $event)" class="plan-money-field-input"
+                      clearable placeholder="请输入实际投入本金" />
+                  </el-form-item>
+                </el-col>
+                <el-col :span="24">
+                  <el-form-item prop="planActualOdds" label-width="auto">
+                    <template slot="label">
+                      <dortmund-form-label label="方案实际倍率" />
+                    </template>
+                    <el-input :value="editForm.planActualOdds" @input="handlePlanActualInput('planActualOdds', $event)"
+                      clearable placeholder="赛事结算后登记实际倍率" />
+                  </el-form-item>
+                </el-col>
+                <el-col :span="24">
+                  <el-form-item prop="planActualReturn" label-width="auto">
+                    <template slot="label">
+                      <dortmund-form-label label="方案实际回报" />
+                    </template>
+                    <el-input :value="editForm.planActualReturn"
+                      @input="handlePlanActualInput('planActualReturn', $event)" clearable placeholder="赛事结算后登记实际回报" />
+                  </el-form-item>
+                </el-col>
+              </el-row>
             </div>
-            <el-row :gutter="20">
-              <!-- 实际本金独占一行，计算器紧随输入框，便于快速核算后登记结算事实 -->
-              <el-col :span="24">
-                <el-form-item prop="planActualPrincipal" label-width="auto">
-                  <template slot="label">
-                    <dortmund-form-label label="方案实际本金" />
-                  </template>
-                  <div class="plan-money-field-row">
-                    <el-input :value="editForm.planActualPrincipal" class="plan-money-field-input" clearable
-                      placeholder="请输入实际投入本金" @input="handlePlanActualInput('planActualPrincipal', $event)" />
-                    <el-button type="success" plain size="small"
-                      class="plan-money-action-button plan-calculator-trigger" icon="el-icon-s-order"
-                      title="打开数值计算器，快速核算实际本金、实际回报与实际倍率" @click="calculatorVisible = true">计算器</el-button>
-                  </div>
-                </el-form-item>
-              </el-col>
-              <el-col :xs="24" :sm="12">
-                <el-form-item prop="planActualOdds" label-width="auto">
-                  <template slot="label">
-                    <dortmund-form-label label="方案实际倍率" />
-                  </template>
-                  <el-input :value="editForm.planActualOdds" clearable placeholder="赛事结算后登记实际倍率"
-                    @input="handlePlanActualInput('planActualOdds', $event)" />
-                </el-form-item>
-              </el-col>
-              <el-col :xs="24" :sm="12">
-                <el-form-item prop="planActualReturn" label-width="auto">
-                  <template slot="label">
-                    <dortmund-form-label label="方案实际回报" />
-                  </template>
-                  <el-input :value="editForm.planActualReturn" clearable placeholder="赛事结算后登记实际回报"
-                    @input="handlePlanActualInput('planActualReturn', $event)" />
-                </el-form-item>
-              </el-col>
-            </el-row>
-          </div>
 
-          <!-- 分区三：预计数据（选填，关联组合后自动派生，允许手工修正） -->
-          <div class="plan-edit-card plan-finance-card is-expected">
-            <div class="plan-finance-head">
-              <span class="plan-finance-step">02</span>
-              <div class="plan-finance-copy">
-                <strong>预计数据</strong>
-                <small>预计本金、倍率与回报关联组合后自动带出；手工修改本金或倍率会重算回报，手工修改回报会重算倍率，关联组合增删改后会重新汇总并覆盖六项</small>
+            <!-- 预计数据（选填，关联组合后自动派生，允许手工修正） -->
+            <div class="plan-edit-card plan-finance-card is-expected">
+              <div class="plan-finance-head">
+                <span class="plan-finance-step">02</span>
+                <div class="plan-finance-copy">
+                  <strong>预计数据</strong>
+                  <small>关联组合后自动带出；手工修改本金或倍率会重算回报，手工修改回报会重算倍率，关联组合增删改后重新汇总</small>
+                </div>
+                <span class="plan-finance-tag is-optional">选填</span>
               </div>
-              <span class="plan-finance-tag is-optional">选填</span>
+              <el-row :gutter="20">
+                <!-- 预计本金独占一行，保证长金额在窄卡片内仍然完整可读。 -->
+                <el-col :span="24">
+                  <el-form-item prop="planExpectedPrincipal" label-width="auto">
+                    <template slot="label">
+                      <dortmund-form-label label="方案预计本金" />
+                    </template>
+                    <el-input :value="editForm.planExpectedPrincipal"
+                      @input="handlePlanExpectedInput('planExpectedPrincipal', $event)" class="plan-money-field-input"
+                      clearable placeholder="关联组合后自动带出，可手动修正" />
+                  </el-form-item>
+                </el-col>
+                <el-col :span="24">
+                  <el-form-item prop="planExpectedOdds" label-width="auto">
+                    <template slot="label">
+                      <dortmund-form-label label="方案预计倍率" />
+                    </template>
+                    <el-input :value="editForm.planExpectedOdds"
+                      @input="handlePlanExpectedInput('planExpectedOdds', $event)" clearable
+                      placeholder="关联组合后自动带出，可手动修正" />
+                  </el-form-item>
+                </el-col>
+                <el-col :span="24">
+                  <el-form-item prop="planExpectedReturn" label-width="auto">
+                    <template slot="label">
+                      <dortmund-form-label label="方案预计回报" />
+                    </template>
+                    <el-input :value="editForm.planExpectedReturn"
+                      @input="handlePlanExpectedInput('planExpectedReturn', $event)" clearable
+                      placeholder="关联组合后自动带出，可手动修正" />
+                  </el-form-item>
+                </el-col>
+              </el-row>
             </div>
-            <el-row :gutter="20">
-              <!-- 预计本金独占一行，重新计算紧随输入框，便于修正后立即刷新预计值 -->
-              <el-col :span="24">
-                <el-form-item prop="planExpectedPrincipal" label-width="auto">
-                  <template slot="label">
-                    <dortmund-form-label label="方案预计本金" />
-                  </template>
-                  <div class="plan-money-field-row">
-                    <el-input :value="editForm.planExpectedPrincipal" class="plan-money-field-input" clearable
-                      placeholder="关联组合后自动带出，可手动修正" @input="handlePlanExpectedInput('planExpectedPrincipal', $event)" />
-                    <el-button type="warning" plain size="small"
-                      class="plan-money-action-button plan-combination-recalculate" icon="el-icon-refresh"
-                      :loading="detailLoading" :disabled="!totalCombinationCount" title="解除六项手工编辑锁，重新汇总全部关联组合"
-                      @click="handleRecalculate">重新计算</el-button>
-                  </div>
-                </el-form-item>
-              </el-col>
-              <el-col :xs="24" :sm="12">
-                <el-form-item prop="planExpectedOdds" label-width="auto">
-                  <template slot="label">
-                    <dortmund-form-label label="方案预计倍率" />
-                  </template>
-                  <el-input :value="editForm.planExpectedOdds" clearable placeholder="关联组合后自动带出，可手动修正"
-                    @input="handlePlanExpectedInput('planExpectedOdds', $event)" />
-                </el-form-item>
-              </el-col>
-              <el-col :xs="24" :sm="12">
-                <el-form-item prop="planExpectedReturn" label-width="auto">
-                  <template slot="label">
-                    <dortmund-form-label label="方案预计回报" />
-                  </template>
-                  <el-input :value="editForm.planExpectedReturn" clearable placeholder="关联组合后自动带出，可手动修正"
-                    @input="handlePlanExpectedInput('planExpectedReturn', $event)" />
-                </el-form-item>
-              </el-col>
-            </el-row>
           </div>
 
           <!-- 分区四：关联回报组合 -->
@@ -176,8 +176,9 @@
             </div>
             <el-form-item label="回报组合" prop="combinationIds" label-width="auto">
               <div class="plan-combination-selector">
-                <el-input :value="selectedCombinationSummary" readonly placeholder="可选择 0 至多条已采用的回报组合"
-                  prefix-icon="el-icon-trophy" @click="combinationSelectorVisible = true" />
+                <el-input :value="selectedCombinationSummary" class="dortmund-clickable-input" readonly
+                  placeholder="可选择 0 至多条已采用的回报组合" prefix-icon="el-icon-trophy"
+                  @click="combinationSelectorVisible = true" />
                 <el-button type="success" plain icon="el-icon-s-operation"
                   @click="combinationSelectorVisible = true">选择组合</el-button>
               </div>
@@ -212,55 +213,49 @@
             </div>
           </div>
 
-          <!-- 分区五：方案内手动补充组合，仅随当前方案保存，不进入通用回报组合工作台 -->
+          <!-- 分区五：方案内手动补充回报组合，仅随当前方案保存，不进入通用回报组合工作台 -->
           <div class="plan-edit-card plan-manual-card">
             <div class="plan-edit-card-header">
-              <span class="plan-edit-card-chip is-manual">
+              <span class="plan-edit-card-chip">
                 <i class="el-icon-magic-stick"></i>
               </span>
               <span class="plan-edit-card-title">手动补充回报组合</span>
               <span class="plan-edit-card-count" :class="{ ok: manualCombinations.length > 0 }">
                 共{{ manualCombinations.length }}条
               </span>
-              <el-button type="success" plain size="mini" icon="el-icon-plus" class="plan-manual-add"
+              <el-button type="danger" plain icon="el-icon-plus" class="plan-manual-add-button"
                 @click="openManualCombinationDrawer(null)">
                 新增补充
               </el-button>
             </div>
-            <div class="plan-edit-tip">
-              从既有比赛倍率中挑选明细组成轻量组合；与上方采用组合共同参与方案六项指标汇总，保存方案后生效
+            <div class="plan-edit-tip plan-manual-tip">
+              仅随当前方案保存，不进入通用回报组合工作台；选择比赛倍率并登记预计与实际执行数据即可参与方案六项汇总
             </div>
-            <div v-if="!manualCombinations.length" class="plan-manual-empty">
-              <span><i class="el-icon-magic-stick"></i></span>
-              <div>
-                <strong>暂未手动补充回报组合</strong>
-                <p>可先关联采用组合，也可直接在本区补充比赛倍率、预计与实际执行数据及凭证图片。</p>
-              </div>
+            <div class="plan-combination-empty" v-if="!manualCombinations.length">
+              暂未手动补充回报组合，可直接保存为 0 条
             </div>
-            <transition-group v-else name="plan-manual" tag="div" class="plan-manual-list">
-              <article v-for="(combination, index) in manualCombinations"
-                :key="combination._localKey || combination.combinationId" class="plan-manual-item" role="button"
-                tabindex="0" @click="viewManualCombination(combination)"
-                @keyup.enter="viewManualCombination(combination)">
-                <span class="plan-manual-index">{{ String(index + 1).padStart(2, '0') }}</span>
-                <div class="plan-manual-copy">
-                  <strong>{{ combination.combinationTitle || '未命名手动补充组合' }}</strong>
-                  <small>
-                    组合倍率 {{ formatManualOdds(combination.combinedOdds) }} ·
-                    {{ (combination.matches || []).length }} 场 ·
-                    预计回报 {{ formatMoneyDisplay(combination.estimatedReturn) }}
-                  </small>
-                </div>
-                <span class="plan-manual-images">
-                  <i class="el-icon-picture-outline"></i>{{ countManualImages(combination) }}
+            <transition-group v-else name="plan-manual-list" tag="div" class="plan-combination-list">
+              <div v-for="(combination, index) in manualCombinations"
+                :key="combination._localKey || combination.combinationId"
+                class="plan-combination-item is-clickable plan-manual-item" role="button" tabindex="0"
+                @click="viewManualCombination(combination)" @keyup.enter="viewManualCombination(combination)"
+                @keydown.space.prevent="viewManualCombination(combination)">
+                <span class="plan-combination-title">{{ combination.combinationTitle || '未命名手动补充回报组合' }}</span>
+                <span class="plan-manual-kind">轻量补充</span>
+                <span class="plan-combination-metrics">{{ (combination.matches || []).length }}场 ·
+                  {{ countManualImages(combination) }}张凭证</span>
+                <span class="plan-combination-metrics">倍率 {{ formatManualOdds(combination.combinedOdds) }} · 预计
+                  {{ formatMoneyDisplay(combination.estimatedReturn) }}</span>
+                <span class="plan-manual-actual">
+                  实际 {{ hasValue(combination.actualReturn) ? formatMoneyDisplay(combination.actualReturn) : '待登记' }}
                 </span>
                 <div class="plan-manual-actions">
-                  <el-button type="text" icon="el-icon-edit" title="编辑手动补充组合"
+                  <el-button type="text" icon="el-icon-edit" title="编辑手动补充回报组合"
                     @click.stop="openManualCombinationDrawer(combination)">编辑</el-button>
-                  <el-button type="text" class="is-danger" icon="el-icon-delete" title="移除手动补充组合"
+                  <el-button type="text" class="is-danger" icon="el-icon-delete" title="移除手动补充回报组合"
                     @click.stop="removeManualCombination(index)">移除</el-button>
                 </div>
-              </article>
+              </div>
             </transition-group>
           </div>
         </el-form>
@@ -268,7 +263,7 @@
         <div class="plan-edit-footer">
           <el-button type="success" class="dortmund-theme-confirm" :loading="submitting" @click="submitEditForm">保
             存</el-button>
-          <el-button class="dortmund-theme-cancel" @click="handleBackToList">返回总览</el-button>
+          <el-button class="dortmund-theme-cancel dortmund-back-button" @click="handleBackToList">返回总览</el-button>
         </div>
       </div>
 
@@ -287,11 +282,11 @@
           </div>
           <div class="plan-preview-row">
             <span class="plan-preview-label">自动预计本金</span>
-            <span class="plan-preview-value">{{ autoPreview.expectedPrincipal || "按关联组合自动生成" }}</span>
+            <span class="plan-preview-value">{{ autoPreview.expectedPrincipal || "按组合保存后生成" }}</span>
           </div>
           <div class="plan-preview-row">
             <span class="plan-preview-label">自动预计回报</span>
-            <span class="plan-preview-value">{{ autoPreview.expectedReturn || "按关联组合自动生成" }}</span>
+            <span class="plan-preview-value">{{ autoPreview.expectedReturn || "按组合保存后生成" }}</span>
           </div>
           <div class="plan-preview-row">
             <span class="plan-preview-label">当前预计本金</span>
@@ -325,10 +320,18 @@
               "等待手工填写"
             }}</span>
           </div>
-          <div class="plan-preview-hint" :class="{ ok: selectedCombinationCount > 0 }">
-            <i :class="selectedCombinationCount > 0 ? 'el-icon-success' : 'el-icon-info'"></i>
-            <span v-if="selectedCombinationCount > 0">已按组合明细派生 {{ derivedMatchCount }} 场去重比赛</span>
+          <div class="plan-preview-hint" :class="{ ok: totalCombinationCount > 0 }">
+            <i :class="totalCombinationCount > 0 ? 'el-icon-success' : 'el-icon-info'"></i>
+            <span v-if="totalCombinationCount > 0">已按关联组合与手动补充明细派生 {{ derivedMatchCount }} 场去重比赛</span>
             <span v-else>尚未关联回报组合，可直接保存，后续在编辑中补充</span>
+          </div>
+          <div class="plan-preview-actions">
+            <el-button type="warning" plain size="small" class="plan-preview-action plan-combination-recalculate"
+              icon="el-icon-refresh" :loading="detailLoading" :disabled="!totalCombinationCount"
+              title="解除六项手工编辑锁，按全部关联组合重新汇总" @click="handleRecalculate">重新计算</el-button>
+            <el-button type="success" plain size="small" class="plan-preview-action plan-calculator-trigger"
+              icon="el-icon-s-order" title="打开数值计算器，快速核算实际本金、实际回报与实际倍率"
+              @click="calculatorVisible = true">计算器</el-button>
           </div>
         </div>
 
@@ -367,7 +370,8 @@
     <dortmund-manual-combination-drawer :visible.sync="manualCombinationVisible" :mode="manualCombinationMode"
       :plan-id="editForm.planId" :combination="activeManualCombination" @save="handleManualCombinationSave"
       @image-changed="handleManualImageChanged" />
-    <calculator :visible.sync="calculatorVisible" />
+    <calculator :visible.sync="calculatorVisible" :history-enabled="true"
+      history-storage-key="dortmund.plan.calculator.history" />
   </div>
 </template>
 
@@ -407,10 +411,8 @@ function cloneManualCombination(combination) {
   return {
     ...source,
     _localKey: source._localKey || (source.combinationId ? `manual-${source.combinationId}` : `manual-new-${Date.now()}-${Math.random()}`),
-    matches: (source.matches || []).map((item) => ({
-      ...item,
-      images: Array.isArray(item.images) ? item.images.map((image) => ({ ...image })) : [],
-    })),
+    images: Array.isArray(source.images) ? source.images.map((image) => ({ ...image })) : [],
+    matches: (source.matches || []).map((item) => ({ ...item })),
   };
 }
 
@@ -565,7 +567,7 @@ export default {
       selectedMatch: null,
       // 通用计算器弹层：仅辅助实际字段核算，不参与表单自动赋值。
       calculatorVisible: false,
-      // 手动补充组合编辑与查看抽屉
+      // 手动补充回报组合编辑与查看抽屉
       manualCombinationVisible: false,
       manualCombinationMode: "edit",
       activeManualCombination: {},
@@ -592,8 +594,52 @@ export default {
     selectedCombinationCount() {
       return (this.editForm.combinationIds || []).length;
     },
+    // 关联组合区概览只做前端展示，金额仍由既有六项指标逻辑负责汇总与提交。
+    selectedDistinctMatchCount() {
+      const matchIds = new Set();
+      this.selectedCombinationPreviewList.forEach((combination) => {
+        (combination.matches || []).forEach((match) => {
+          if (match.matchId !== null && match.matchId !== undefined) {
+            matchIds.add(String(match.matchId));
+          }
+        });
+      });
+      return matchIds.size;
+    },
+    selectedExpectedReturnTotal() {
+      return this.selectedCombinationPreviewList.reduce((total, combination) => (
+        total + (Number(combination.estimatedReturn) || 0)
+      ), 0);
+    },
+    selectedVerifiedCombinationCount() {
+      return this.selectedCombinationPreviewList.filter((combination) => (
+        combination.verificationStatus === "Y"
+      )).length;
+    },
     manualCombinations() {
       return this.editForm.manualCombinations || [];
+    },
+    // 手动补充区概览只做前端汇总展示，数值仍由现有六项指标逻辑计算与提交。
+    manualDistinctMatchCount() {
+      const matchIds = new Set();
+      this.manualCombinations.forEach((combination) => {
+        (combination.matches || []).forEach((match) => {
+          if (match.matchId !== null && match.matchId !== undefined) {
+            matchIds.add(String(match.matchId));
+          }
+        });
+      });
+      return matchIds.size;
+    },
+    manualExpectedReturnTotal() {
+      return this.manualCombinations.reduce((total, combination) => (
+        total + (Number(combination.estimatedReturn) || 0)
+      ), 0);
+    },
+    manualImageTotal() {
+      return this.manualCombinations.reduce((total, combination) => (
+        total + this.countManualImages(combination)
+      ), 0);
     },
     totalCombinationCount() {
       return this.selectedCombinationCount + this.manualCombinations.length;
@@ -992,7 +1038,7 @@ export default {
       } else {
         this.editForm.manualCombinations.push(next);
       }
-      // 手动补充组合新增或编辑属于关联变更：无论此前是否手工编辑，均恢复自动汇总并覆盖六项。
+      // 手动补充回报组合新增或编辑属于关联变更：无论此前是否手工编辑，均恢复自动汇总并覆盖六项。
       this.refreshFinanceAfterAssociationChange();
       this.manualCombinationVisible = false;
       if (this.$refs.editForm) {
@@ -1002,10 +1048,10 @@ export default {
     removeManualCombination(index) {
       const combination = this.manualCombinations[index];
       if (!combination) return;
-      this.$modal.confirm(`确认移除手动补充组合「${combination.combinationTitle || "未命名组合"}」？`)
+      this.$modal.confirm(`确认移除手动补充回报组合「${combination.combinationTitle || "未命名组合"}」？`)
         .then(() => {
           this.editForm.manualCombinations.splice(index, 1);
-          // 删除手动补充组合同样属于关联变更：无论此前是否手工编辑，均恢复自动汇总并覆盖六项。
+          // 删除手动补充回报组合同样属于关联变更：无论此前是否手工编辑，均恢复自动汇总并覆盖六项。
           this.refreshFinanceAfterAssociationChange();
         }).catch(() => {
         });
@@ -1014,7 +1060,7 @@ export default {
       // 图片由子抽屉即时维护并保留在本地组合中，方案保存时会携带最新图片快照。
     },
     countManualImages(combination) {
-      return (combination.matches || []).reduce((total, item) => total + ((item.images || []).length), 0);
+      return Array.isArray(combination.images) ? combination.images.length : 0;
     },
     formatManualOdds(value) {
       if (!this.hasValue(value)) return "-";
@@ -1072,6 +1118,9 @@ export default {
         actualPrincipal: combination.actualPrincipal,
         actualOdds: combination.actualOdds,
         actualReturn: combination.actualReturn,
+        images: (combination.images || [])
+          .filter((image) => image && image.imageState === "T" && image.imageId)
+          .map((image) => ({ imageId: image.imageId })),
         matches: (combination.matches || []).map((item) => ({
           itemId: item.itemId || null,
           matchId: item.matchId,
@@ -1118,16 +1167,31 @@ export default {
 <style lang="scss" scoped>
 /* ===== 编写场景头部横幅 ===== */
 .plan-edit-hero {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 18px 20px;
+  gap: 18px;
+  padding: 20px 22px;
   margin-bottom: 18px;
-  background: linear-gradient(135deg, #ffffff 0%, #f2fbf6 100%);
-  border: 1px solid #e2eee7;
-  border-radius: 16px;
-  box-shadow: 0 10px 26px rgba(46, 204, 113, 0.09);
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(242, 252, 247, 0.96) 58%, rgba(249, 252, 255, 0.96) 100%);
+  border: 1px solid #dceee4;
+  border-radius: 18px;
+  box-shadow: 0 16px 36px rgba(46, 204, 113, 0.09);
   animation: planEditFadeUp 0.3s ease both;
+
+  &::after {
+    position: absolute;
+    top: -70px;
+    right: -50px;
+    width: 230px;
+    height: 230px;
+    content: "";
+    background: radial-gradient(circle, rgba(46, 204, 113, .1), rgba(46, 204, 113, 0) 70%);
+    border-radius: 50%;
+    pointer-events: none;
+  }
 }
 
 .plan-edit-hero-left {
@@ -1137,35 +1201,76 @@ export default {
 }
 
 .plan-edit-hero-icon {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 40px;
-  height: 40px;
+  width: 46px;
+  height: 46px;
   margin-right: 14px;
-  font-size: 20px;
-  color: #fff;
-  background: linear-gradient(135deg, #2ecc71 0%, #27ad60 100%);
-  border-radius: 12px;
-  box-shadow: 0 6px 16px rgba(46, 204, 113, 0.3);
-  transition: transform 0.25s ease;
+  font-size: 22px;
+  color: #218f57;
+  background: linear-gradient(145deg, rgba(240, 252, 245, 0.98) 0%, rgba(219, 246, 230, 0.94) 100%);
+  border: 1px solid rgba(46, 204, 113, 0.24);
+  border-radius: 14px;
+  box-shadow: 0 9px 20px rgba(46, 204, 113, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  animation: planHeroIconFloat 2.8s ease-in-out infinite;
 
-  &:hover {
-    transform: rotate(-6deg) scale(1.05);
+  &::after {
+    position: absolute;
+    inset: -4px;
+    content: "";
+    pointer-events: none;
+    border: 1px solid rgba(46, 204, 113, 0.24);
+    border-radius: 18px;
+    animation: planHeroIconHalo 2.8s ease-out infinite;
   }
+
+  i {
+    transition: transform 0.24s ease;
+  }
+
+  &:hover i {
+    color: #167c49;
+    transform: rotate(-7deg) scale(1.08);
+  }
+}
+
+.plan-edit-hero-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #5d8c73;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.plan-edit-hero-dot {
+  width: 8px;
+  height: 8px;
+  background: #2ecc71;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px rgba(46, 204, 113, 0.16), 0 0 12px rgba(46, 204, 113, 0.36);
+  animation: planHeroDotPulse 2.1s ease-in-out infinite;
 }
 
 .plan-edit-hero-text h2 {
   margin: 0 0 4px;
-  font-size: 16px;
-  font-weight: 700;
-  color: #2b3a36;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #21312a;
+  letter-spacing: -0.02em;
 }
 
 .plan-edit-hero-text p {
   margin: 0;
   font-size: 12px;
+  line-height: 1.6;
   color: #7c8b84;
 }
 
@@ -1227,6 +1332,24 @@ export default {
   display: flex;
   align-items: center;
   margin-bottom: 14px;
+}
+
+/* 实际与预计数据并排成一组，卡片等高；窄屏仍回退为单列。 */
+.plan-finance-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.plan-finance-row>.plan-edit-card {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0;
+}
+
+.plan-finance-row>.plan-edit-card>.el-row {
+  flex: 1;
 }
 
 .plan-edit-card-heading {
@@ -1340,28 +1463,29 @@ export default {
   }
 }
 
-/* 本金一行一输入一操作：输入框自适应，按钮固定宽度并始终紧随输入框。 */
-.plan-money-field-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
 .plan-money-field-input {
-  flex: 1;
-  min-width: 0;
+  width: 100%;
 }
 
-.plan-money-action-button {
-  flex-shrink: 0;
-  min-width: 92px;
+/* 实时摘要底部并排动作：重新计算（预计口径）在前，计算器（实际口径）在后。 */
+.plan-preview-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px dashed #dcece4;
+}
+
+.plan-preview-action.el-button {
+  width: 100%;
   margin-left: 0;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 
   &:hover,
   &:focus {
     transform: translateY(-1px);
+    box-shadow: 0 6px 14px rgba(46, 148, 95, 0.12);
   }
 
   &:active {
@@ -1805,6 +1929,46 @@ export default {
   }
 }
 
+@keyframes planHeroIconFloat {
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes planHeroIconHalo {
+
+  0%,
+  100% {
+    opacity: 0.42;
+    transform: scale(0.96);
+  }
+
+  50% {
+    opacity: 0.08;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes planHeroDotPulse {
+
+  0%,
+  100% {
+    box-shadow: 0 0 0 4px rgba(46, 204, 113, 0.16), 0 0 12px rgba(46, 204, 113, 0.36);
+    transform: scale(1);
+  }
+
+  50% {
+    box-shadow: 0 0 0 9px rgba(46, 204, 113, 0.01), 0 0 17px 3px rgba(46, 204, 113, 0.26);
+    transform: scale(1.2);
+  }
+}
+
 /* 面板校验失败抖动 */
 @keyframes planPanelShake {
 
@@ -1851,6 +2015,10 @@ export default {
 }
 
 @media screen and (max-width: 767px) {
+  .plan-finance-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .plan-combination-selector {
     align-items: stretch;
     flex-direction: column;
@@ -1886,130 +2054,55 @@ export default {
   animation: planEditFadeUp 0.3s ease 0.15s both;
 }
 
-.plan-edit-card-chip.is-manual {
-  color: #2f9e78;
-  background: #eaf8f1;
-  border-color: #d5eee1;
-}
-
-.plan-manual-add {
+/* 手动补充回报组合：沿用方案页原始白卡、标题层级与紧凑列表，仅以浅绿强调方案专属属性。 */
+.plan-manual-add-button {
   margin-left: auto;
-}
+  color: #c95b5b;
+  background: #fff6f5;
+  border-color: #f2cccc;
 
-.plan-manual-empty {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  padding: 14px 15px;
-  background: linear-gradient(135deg, #fbfefc 0%, #f4fbf7 100%);
-  border: 1px dashed #dbeae2;
-  border-radius: 11px;
-
-  >span {
-    display: grid;
-    flex: 0 0 34px;
-    width: 34px;
-    height: 34px;
-    font-size: 15px;
-    color: #54a97b;
-    background: #ecf9f1;
-    border-radius: 9px;
-    place-items: center;
-  }
-
-  strong {
-    display: block;
-    font-size: 12px;
-    color: #50675b;
-  }
-
-  p {
-    margin: 4px 0 0;
-    font-size: 11px;
-    line-height: 1.55;
-    color: #8c9a92;
+  &:hover,
+  &:focus {
+    color: #fff;
+    background: #d96a6a;
+    border-color: #d96a6a;
   }
 }
 
-.plan-manual-list {
-  display: grid;
-  gap: 8px;
+.plan-manual-tip {
+  top: 0;
+  left: 0;
+  margin: 0 0 10px;
 }
 
 .plan-manual-item {
-  display: flex;
-  gap: 10px;
   align-items: center;
-  min-width: 0;
-  padding: 10px 12px;
-  cursor: pointer;
-  background: #fff;
-  border: 1px solid #e4eee8;
-  border-radius: 10px;
-  transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
-
-  &:hover,
-  &:focus-visible {
-    border-color: #99d5b3;
-    box-shadow: 0 8px 18px rgba(46, 145, 96, .08);
-    outline: none;
-    transform: translateY(-1px);
-  }
 }
 
-.plan-manual-index {
-  display: grid;
-  flex: 0 0 27px;
-  width: 27px;
-  height: 27px;
-  font-size: 10px;
-  font-weight: 750;
-  color: #2d8d60;
-  background: #eaf8f0;
-  border-radius: 8px;
-  place-items: center;
+.plan-manual-item .plan-combination-title {
+  flex: 1 1 170px;
 }
 
-.plan-manual-copy {
-  min-width: 0;
-  flex: 1;
-
-  strong {
-    display: block;
-    overflow: hidden;
-    font-size: 12px;
-    font-weight: 680;
-    color: #344c40;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  small {
-    display: block;
-    margin-top: 4px;
-    overflow: hidden;
-    font-size: 10px;
-    color: #87968e;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-
-.plan-manual-images {
-  display: inline-flex;
-  gap: 3px;
-  align-items: center;
-  padding: 3px 8px;
-  font-size: 10px;
-  color: #8d7658;
-  background: #fbf8f1;
-  border: 1px solid #eee6d7;
+.plan-manual-kind {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  font-size: 11px;
+  color: #2f7d58;
+  background: #effaf4;
+  border: 1px solid #cbeed9;
   border-radius: 999px;
+}
+
+.plan-manual-actual {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #7c8b84;
 }
 
 .plan-manual-actions {
   display: flex;
-  gap: 3px;
+  flex-shrink: 0;
+  gap: 2px;
   align-items: center;
 
   ::v-deep .el-button {
@@ -2018,29 +2111,43 @@ export default {
   }
 
   .is-danger {
-    color: #a56c5d;
+    color: #c45656;
   }
 }
 
-.plan-manual-enter-active,
-.plan-manual-leave-active {
-  transition: opacity .22s ease, transform .22s ease;
+.plan-manual-list-enter-active,
+.plan-manual-list-leave-active {
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
-.plan-manual-enter,
-.plan-manual-leave-to {
+.plan-manual-list-enter,
+.plan-manual-list-leave-to {
   opacity: 0;
-  transform: translateY(5px);
+  transform: translateY(4px);
+}
+
+@media screen and (max-width: 1100px) {
+  .plan-manual-item {
+    flex-wrap: wrap;
+  }
+
+  .plan-manual-actions {
+    margin-left: auto;
+  }
 }
 
 @media screen and (max-width: 767px) {
-  .plan-manual-add {
+  .plan-manual-add-button {
     margin-left: 0;
   }
 
-  .plan-manual-item {
-    align-items: flex-start;
-    flex-wrap: wrap;
+  .plan-manual-item .plan-combination-title {
+    flex-basis: calc(100% - 78px);
+  }
+
+  .plan-manual-actual {
+    width: 100%;
+    margin-left: 0;
   }
 
   .plan-manual-actions {

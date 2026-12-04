@@ -6,10 +6,14 @@
           :class="{ 'is-active': showOngoingPanel, 'has-ongoing': ongoingTotal > 0 }"
           :aria-expanded="showOngoingPanel ? 'true' : 'false'" aria-controls="ongoing-analysis-panel"
           title="点击立即刷新批次状态，并展开或收起批次提醒" @click="toggleOngoingPanel">
-          <i class="el-icon-magic-stick"></i>
+          <i class="el-icon-data-analysis"></i>
           <span class="analysis-hero-icon-ping" aria-hidden="true"></span>
         </button>
         <div class="analysis-hero-copy">
+          <div class="analysis-hero-eyebrow">
+            <span class="analysis-hero-eyebrow-dot"></span>
+            {{ analysisPath === "manual" ? "人工导出分析" : "内部系统分析" }}
+          </div>
           <div class="analysis-hero-title-row">
             <h2>发起回报组合分析</h2>
             <el-tooltip v-if="!autoPollingEnabled" content="立即刷新批次提醒与当前批次数据" placement="top" :open-delay="250">
@@ -23,8 +27,9 @@
         </div>
       </div>
       <div class="analysis-hero-actions">
-        <el-button type="text" class="dortmund-theme-text" icon="el-icon-back" @click="backToHistory">
-          返回回报组合历史
+        <el-button type="text" class="dortmund-theme-text dortmund-back-button" icon="el-icon-back"
+          @click="backToHistory">
+          返回回报组合工作区
         </el-button>
       </div>
     </div>
@@ -58,7 +63,7 @@
               <i class="el-icon-refresh"></i>
               刷新
             </button>
-            <button type="button" class="ongoing-history" @click="backToHistory">
+            <button type="button" class="ongoing-history" @click="openHistoryDrawer">
               <i class="el-icon-tickets"></i>
               历史记录
             </button>
@@ -109,6 +114,9 @@
               </div>
               <transition name="path-polling">
                 <div v-if="analysisPath === 'internal'" class="path-head-polling">
+                  <span v-if="autoPollingEnabled && lastRefreshTimeLabel" class="path-head-updated">
+                    更新于 {{ lastRefreshTimeLabel }}
+                  </span>
                   <span>自动刷新</span>
                   <el-tooltip content="按页面节奏更新批次提醒与当前批次数据，设置保存在本机浏览器。" placement="top" :open-delay="250">
                     <el-switch v-model="autoPollingEnabled" active-color="#2ecc71" inactive-color="#b9c9c1"
@@ -479,7 +487,7 @@
                       <template slot="label">
                         <dortmund-form-label label="目标金额" :tip="amountTip" />
                       </template>
-                      <el-input v-model="generateForm.targetAmount" placeholder="如 128.50">
+                      <el-input v-model="generateForm.targetAmount" placeholder="如 200.00">
                         <template slot="append">元</template>
                       </el-input>
                     </el-form-item>
@@ -578,7 +586,14 @@
           :generation-code="generationDetail.generationCode || ''"
           :generation-status="generationDetail.generationStatus || generationStatus"
           :result-source="generationDetail.resultSource || ''" :generated-count="generationDetail.generatedCount || 0"
-          @imported="handleManualImported" />
+          @open-import="handleManualPanelImport" @open-template="handleManualTemplateOpen" />
+        <manual-ai-import-drawer :visible.sync="manualImportVisible"
+          :generation-id="manualImportContext.generationId || null"
+          :generation-code="manualImportContext.generationCode || ''"
+          :generation-status="manualImportContext.generationStatus || null"
+          :result-source="manualImportContext.resultSource || ''"
+          :generated-count="manualImportContext.generatedCount || 0" @imported="handleManualImported" />
+        <manual-ai-template-drawer :visible.sync="manualTemplateVisible" :initial-tab="manualTemplateTab" />
 
         <transition-group name="candidate-pop" tag="div" class="candidate-list" v-if="candidateList.length">
           <div class="candidate-item" v-for="(combination, index) in candidateList" :key="combination.combinationId">
@@ -635,6 +650,24 @@
       </div>
     </div>
 
+    <!-- 页面底部下一步引导：提交后无需回到顶部，也能直接进入历史批次查看结果。 -->
+    <section class="analysis-next-step" :class="{ 'is-ready': Boolean(generationId) }">
+      <span class="analysis-next-step-icon">
+        <i :class="nextStepGuidance.icon"></i>
+      </span>
+      <div class="analysis-next-step-copy">
+        <span class="analysis-next-step-kicker">{{ nextStepGuidance.kicker }}</span>
+        <strong>{{ nextStepGuidance.title }}</strong>
+        <p>{{ nextStepGuidance.description }}</p>
+      </div>
+      <div class="analysis-next-actions">
+        <el-button class="analysis-next-back" icon="el-icon-back" @click="backToHistory">返回回报组合工作区</el-button>
+        <el-button v-if="generationId" type="success" plain icon="el-icon-tickets" @click="openHistoryBatch">
+          查看历史批次
+        </el-button>
+      </div>
+    </section>
+
     <dortmund-detail-drawer :visible.sync="combinationVisible" :title="combinationDetail.combinationTitle || '组合详情'"
       :subtitle="combinationDetail.combinationCode ? `组合编码 · ${combinationDetail.combinationCode}` : (combinationIsManual ? '查看倍率、第三方AI分析与逐场理由' : '查看倍率、证据链与逐场明细')"
       icon="el-icon-collection-tag" tone="cyan" size="720px" :loading="combinationLoading" feature="return">
@@ -666,6 +699,13 @@
     <dortmund-match-selector-modal :visible.sync="matchSelectorVisible" multiple :selected-items="selectedMatches"
       require-active-odds :max-count="maxAnalysisMatches" restrict-past-matches
       :default-match-time-days="matchSelectionWindowDays" @confirm="handleMatchSelectorConfirm" />
+
+    <return-history-drawer ref="historyDrawer" :visible.sync="historyVisible" :focus-generation-id="generationId"
+      :shifted="historyVisible && generationDrawerVisible && generationDrawerLevel > 1"
+      @view-generation="handleHistoryGeneration" @changed="handleGenerationDrawerChanged" />
+    <return-generation-drawer :visible.sync="generationDrawerVisible" :generation-id="generationDrawerId"
+      :seed="generationDrawerSeed" :level="generationDrawerLevel" @view-combination="handleGenerationCombination"
+      @changed="handleGenerationDrawerChanged" @closed="resetGenerationDrawer" />
   </div>
 </template>
 
@@ -694,6 +734,10 @@ import DortmundFormLabel from "@/views/fx67ll/dortmund/other/component/DortmundF
 import DortmundVerificationStatusTag
   from "@/views/fx67ll/dortmund/other/component/DortmundVerificationStatusTag/index";
 import ManualAiTaskPanel from "../ManualAiTaskPanel/index";
+import ManualAiImportDrawer from "../ManualAiImportDrawer/index";
+import ManualAiTemplateDrawer from "../ManualAiTemplateDrawer/index";
+import ReturnHistoryDrawer from "../ReturnHistoryDrawer/index";
+import ReturnGenerationDrawer from "../ReturnGenerationDrawer/index";
 import ReturnAiWorkflow from "../ReturnAiWorkflow/index";
 import ReturnAnalysisResult from "../ReturnAnalysisResult/index";
 import ReturnManualResult from "../ReturnManualResult/index";
@@ -792,6 +836,8 @@ export default {
   dicts: ["fx67ll_dortmund_odds_type", "fx67ll_ai_analysis_status"],
   components: {
     DortmundMatchSelectorModal, DortmundFormLabel, DortmundVerificationStatusTag, ManualAiTaskPanel,
+    ManualAiImportDrawer, ManualAiTemplateDrawer,
+    ReturnHistoryDrawer, ReturnGenerationDrawer,
     ReturnAiWorkflow, ReturnAnalysisResult, ReturnManualResult, DortmundDetailDrawer, DortmundDetailCard,
     DortmundDetailBlock
   },
@@ -807,6 +853,8 @@ export default {
       ongoingRequestPromise: null,
       ongoingTimer: null,
       ongoingErrorCount: 0,
+      // 内部路径自动刷新成功后记录最近一次数据同步时间，用于标题行状态提示。
+      lastRefreshAt: null,
       autoPollingEnabled: readBooleanPreference(AUTO_POLLING_CACHE_KEY, true),
       // 自动AI默认弹性生成候选；关闭开关后由用户指定AI必须返回的候选数量。
       autoCandidateCount: true,
@@ -847,7 +895,16 @@ export default {
       availableMatchCount: 0,
       generationId: null,
       generationDetail: {},
+      historyVisible: false,
+      generationDrawerVisible: false,
+      generationDrawerId: null,
+      generationDrawerSeed: {},
+      generationDrawerLevel: 1,
       generationStatus: null,
+      manualImportVisible: false,
+      manualImportContext: {},
+      manualTemplateVisible: false,
+      manualTemplateTab: "task-fields",
       generationDetailLoaded: false,
       pollCount: 0,
       pollTimer: null,
@@ -867,6 +924,7 @@ export default {
       combinationVisible: false,
       combinationLoading: false,
       combinationDetail: {},
+      combinationBatchSnapshot: {},
       generateRules: {
         inputAmount: [
           { required: true, message: "请输入基础金额", trigger: "blur" },
@@ -923,6 +981,63 @@ export default {
       if (this.manualSubmitting) return "正在创建人工任务";
       return this.analysisPath === "manual" ? "创建并导出人工AI任务" : "提交内部系统分析";
     },
+    // 底部返回区随当前路径、分析模式和复核配置同步变化，避免三种处理方式共用同一段模糊提示。
+    nextStepGuidance() {
+      const crossCount = Math.max(Number(this.generateForm.verificationModelCount || 2), 2);
+      const crossVerification = this.analysisPath === "internal"
+        && this.generateForm.generationMode === "A"
+        && this.generateForm.crossVerificationEnabled;
+      if (this.generationId) {
+        if (this.analysisPath === "manual") {
+          return {
+            icon: "el-icon-circle-check",
+            kicker: "下一步 · 人工回填",
+            title: "人工任务已创建，可前往历史批次下载任务并回填第三方结果",
+            description: "人工任务不会进入内部 AI 队列；历史批次会持续保留本次任务文件和导入状态。",
+          };
+        }
+        if (crossVerification) {
+          return {
+            icon: "el-icon-circle-check",
+            kicker: "下一步 · 多模型复核",
+            title: `内部 AI 批次已提交，将由 ${crossCount} 个模型交叉检索与复核`,
+            description: "可前往历史批次查看运行进度、模型结论和最终候选，后台运行期间无需停留本页。",
+          };
+        }
+        return {
+          icon: "el-icon-circle-check",
+          kicker: "下一步 · 内部 AI",
+          title: this.generateForm.generationMode === "S"
+            ? "主观模式批次已受理，将按当前人工权重生成候选"
+            : "内部 AI 批次已提交，将异步检索并生成候选",
+          description: "可前往历史批次查看进度、证据与候选结果；批次仍在运行也不影响先行查看。",
+        };
+      }
+      if (this.analysisPath === "manual") {
+        return {
+          icon: "el-icon-document-add",
+          kicker: "当前选择 · 人工导出分析",
+          title: "将冻结同一业务快照并导出标准人工任务",
+          description: "提交后下载任务交给第三方 AI，按模板回填标准 JSON 即可回到本页导入；不触发内部自动分析队列。",
+        };
+      }
+      if (this.generateForm.generationMode === "S") {
+        return {
+          icon: "el-icon-user",
+          kicker: "当前选择 · 主观模式",
+          title: "将由内部系统按当前人工权重异步生成候选",
+          description: "主观模式不执行平台检索，仍会结合标签、信息点和倍率数据论证；提交后可在历史批次查看结果。",
+        };
+      }
+      return {
+        icon: crossVerification ? "el-icon-connection" : "el-icon-cpu",
+        kicker: crossVerification ? "当前选择 · AI 模式 · 多模型复核" : "当前选择 · AI 模式",
+        title: crossVerification
+          ? `将由 ${crossCount} 个模型交叉检索、独立评估并汇总候选`
+          : "将由内部 AI 先规划检索，再独立评估权重并生成候选",
+        description: "提交后后台异步执行；返回回报组合工作区可查看已有批次，也可随时回到本页发起新的分析。",
+      };
+    },
     supplementaryObjectiveConflict() {
       const predefinedKeys = new Set(
         this.displayedPredefinedBusinessObjectives.map((item) => normalizeDortmundObjectiveText(item))
@@ -945,9 +1060,9 @@ export default {
       return "";
     },
     combinationBatchContext() {
-      if (!this.generationDetail || !this.combinationDetail) return null;
-      return String(this.generationDetail.generationId || '') === String(this.combinationDetail.generationId || '')
-        ? this.generationDetail : null;
+      const combinationGenerationId = String(this.combinationDetail.generationId || '');
+      const candidates = [this.combinationBatchSnapshot, this.generationDetail];
+      return candidates.find((batch) => batch && String(batch.generationId || '') === combinationGenerationId) || null;
     },
     isManualGeneration() {
       return ['M', 'L'].includes(String(this.generationDetail.resultSource || ''));
@@ -1032,6 +1147,9 @@ export default {
     },
     pageRefreshing() {
       return this.ongoingLoading || this.pollLoading;
+    },
+    lastRefreshTimeLabel() {
+      return this.lastRefreshAt ? this.parseTime(this.lastRefreshAt, "{h}:{i}:{s}") : "";
     },
   },
   watch: {
@@ -1180,6 +1298,7 @@ export default {
         this.ongoingTasks = nextTasks;
         this.ongoingTotal = nextTotal;
         this.ongoingErrorCount = 0;
+        this.lastRefreshAt = new Date();
         return true;
       }).catch(() => {
         this.ongoingErrorCount += 1;
@@ -1376,21 +1495,36 @@ export default {
       return maximum ? `第 ${attempt}/${maximum} 次` : `第 ${attempt} 次`;
     },
     viewOngoingTask(task) {
+      this.openGenerationDrawer(task, 1);
+    },
+    openGenerationDrawer(task, level = 1) {
       if (!task || !task.generationId) return;
-      this.startPolling(task.generationId, {
-        generationStatus: task.generationStatus || "0",
-        resultSource: task.resultSource || "A",
-        generationCode: task.generationCode || "",
-        generationMode: task.generationMode || this.generateForm.generationMode,
-        inputAmount: task.inputAmount,
-        targetAmount: task.targetAmount,
-      });
-      this.$nextTick(() => {
-        const target = this.$el && this.$el.querySelector(".candidates-card");
-        if (target && typeof target.scrollIntoView === "function") {
-          target.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-      });
+      this.generationDrawerSeed = { ...task };
+      this.generationDrawerId = task.generationId;
+      this.generationDrawerLevel = level === 2 ? 2 : 1;
+      this.generationDrawerVisible = true;
+    },
+    handleHistoryGeneration(task) {
+      this.openGenerationDrawer(task, 2);
+    },
+    handleGenerationCombination(payload) {
+      if (!payload || !payload.combination) return;
+      this.combinationBatchSnapshot = { ...(payload.batch || {}) };
+      this.handleCombinationDetail(payload.combination, true);
+    },
+    handleGenerationDrawerChanged() {
+      this.refreshOngoingTasks(false);
+      if (this.generationId) {
+        this.pollGeneration();
+      }
+      if (this.historyVisible && this.$refs.historyDrawer) {
+        this.$refs.historyDrawer.refresh();
+      }
+    },
+    resetGenerationDrawer() {
+      this.generationDrawerId = null;
+      this.generationDrawerSeed = {};
+      this.generationDrawerLevel = 1;
     },
     formatMoneyDisplay(value) {
       return formatMoneyDisplay(value);
@@ -1864,10 +1998,13 @@ export default {
         this.reviewingId = null;
       });
     },
-    handleCombinationDetail(row) {
+    handleCombinationDetail(row, preserveBatchContext = false) {
       if (!row || !this.isPositiveId(row.combinationId)) {
         this.$modal.msgWarning("该候选组合尚未生成有效编号，请等待批次完成或刷新后重试");
         return;
+      }
+      if (!preserveBatchContext) {
+        this.combinationBatchSnapshot = {};
       }
       if (this.isManualGeneration && !this.readCandidateIds.includes(row.combinationId)) {
         this.readCandidateIds.push(row.combinationId);
@@ -1893,11 +2030,25 @@ export default {
       }
       return [...rows].sort((left, right) => Number(left.combinationId) - Number(right.combinationId));
     },
+    handleManualPanelImport(context) {
+      this.manualImportContext = { ...(context || {}) };
+      this.manualImportVisible = true;
+    },
+    handleManualTemplateOpen(tab) {
+      this.manualTemplateTab = tab || "task-fields";
+      this.manualTemplateVisible = true;
+    },
     handleManualImported() {
       this.pollGeneration();
     },
     backToHistory() {
       this.$router.push({ path: "/ai/solution/return" });
+    },
+    openHistoryDrawer() {
+      this.historyVisible = true;
+    },
+    openHistoryBatch() {
+      this.historyVisible = true;
     },
   },
 };
@@ -1920,12 +2071,12 @@ export default {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 18px 22px;
+  padding: 20px 22px;
   margin-bottom: 18px;
-  background: linear-gradient(135deg, #fff 0%, #f4fbf7 100%);
-  border: 1px solid #e3eee8;
-  border-radius: 16px;
-  box-shadow: 0 12px 30px rgba(46, 204, 113, 0.08);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(242, 252, 247, 0.96) 58%, rgba(249, 252, 255, 0.96) 100%);
+  border: 1px solid #dceee4;
+  border-radius: 18px;
+  box-shadow: 0 16px 36px rgba(46, 204, 113, 0.09);
   animation: analysisRise 0.4s ease both;
 }
 
@@ -1936,6 +2087,27 @@ export default {
 
 .analysis-hero-copy {
   min-width: 0;
+}
+
+.analysis-hero-eyebrow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #5d8c73;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.analysis-hero-eyebrow-dot {
+  width: 8px;
+  height: 8px;
+  background: #2ecc71;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px rgba(46, 204, 113, 0.16), 0 0 12px rgba(46, 204, 113, 0.36);
+  animation: analysisHeroDotPulse 2.1s ease-in-out infinite;
 }
 
 .analysis-hero-title-row {
@@ -2027,6 +2199,14 @@ export default {
   flex-shrink: 0;
 }
 
+.path-head-updated {
+  padding-right: 7px;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: #82988c;
+  border-right: 1px solid #e1ece6;
+}
+
 .path-polling-enter-active,
 .path-polling-leave-active {
   transition: opacity .2s ease, transform .2s ease;
@@ -2041,24 +2221,35 @@ export default {
 .analysis-hero-icon {
   position: relative;
   display: grid;
-  flex: 0 0 44px;
+  flex: 0 0 46px;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
   padding: 0;
-  margin-right: 12px;
-  color: #fff;
+  margin-right: 14px;
+  font-size: 22px;
+  color: #218f57;
   cursor: pointer;
-  background: linear-gradient(135deg, #2ecc71, #7fd8a7);
-  border: 0;
+  background: linear-gradient(145deg, rgba(240, 252, 245, 0.98) 0%, rgba(219, 246, 230, 0.94) 100%);
+  border: 1px solid rgba(46, 204, 113, 0.24);
   border-radius: 14px;
-  box-shadow: 0 8px 18px rgba(46, 204, 113, 0.25);
+  box-shadow: 0 9px 20px rgba(46, 204, 113, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
   animation: iconFloat 2.8s ease-in-out infinite;
   transition: background .22s ease, box-shadow .22s ease, filter .22s ease;
 
+  i {
+    transition: transform .24s cubic-bezier(.22, .8, .32, 1), color .22s ease;
+  }
+
+  &:hover i {
+    color: #167c49;
+    transform: rotate(-7deg) scale(1.08);
+  }
+
   &:hover {
-    background: linear-gradient(135deg, #24c568, #6bd39a);
-    box-shadow: 0 10px 24px rgba(46, 204, 113, .3), 0 0 0 5px rgba(46, 204, 113, .09);
+    color: #167c49;
+    background: linear-gradient(145deg, rgba(232, 250, 240, 0.99) 0%, rgba(207, 242, 222, 0.96) 100%);
+    box-shadow: 0 11px 24px rgba(46, 204, 113, .2), 0 0 0 5px rgba(46, 204, 113, .08);
     filter: saturate(1.05);
   }
 
@@ -2072,8 +2263,9 @@ export default {
   }
 
   &.is-active {
-    background: linear-gradient(135deg, #25c96a, #65d297);
-    box-shadow: 0 9px 22px rgba(46, 204, 113, .3), 0 0 0 4px rgba(46, 204, 113, .1);
+    color: #147647;
+    background: linear-gradient(145deg, rgba(229, 249, 238, 0.99) 0%, rgba(200, 240, 217, 0.96) 100%);
+    box-shadow: 0 9px 22px rgba(46, 204, 113, .18), 0 0 0 4px rgba(46, 204, 113, .1);
   }
 }
 
@@ -2100,13 +2292,18 @@ export default {
 
 .analysis-hero h2 {
   margin: 0 0 4px;
-  font-size: 20px;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
   color: #25332e;
+  letter-spacing: -0.02em;
 }
 
 .analysis-hero p {
+  max-width: 660px;
   margin: 0;
   font-size: 12px;
+  line-height: 1.6;
   color: #7c8b84;
 }
 
@@ -3858,6 +4055,20 @@ export default {
   }
 }
 
+@keyframes analysisHeroDotPulse {
+
+  0%,
+  100% {
+    box-shadow: 0 0 0 4px rgba(46, 204, 113, 0.16), 0 0 12px rgba(46, 204, 113, 0.36);
+    transform: scale(1);
+  }
+
+  50% {
+    box-shadow: 0 0 0 9px rgba(46, 204, 113, 0.01), 0 0 17px 3px rgba(46, 204, 113, 0.26);
+    transform: scale(1.2);
+  }
+}
+
 @keyframes scanPulse {
 
   0%,
@@ -4420,7 +4631,153 @@ export default {
   }
 }
 
+/* 底部下一步引导固定在内容末尾，提交后高亮，避免用户回到顶部寻找返回入口。 */
+.analysis-next-step {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 16px 18px;
+  margin-top: 18px;
+  background: linear-gradient(135deg, #ffffff 0%, #f6fbf8 100%);
+  border: 1px solid #e1eee7;
+  border-radius: 16px;
+  box-shadow: 0 10px 24px rgba(46, 204, 113, .06);
+  transition: border-color .25s ease, box-shadow .25s ease, background .25s ease;
+
+  &.is-ready {
+    background: linear-gradient(135deg, #f8fffb 0%, #edf9f2 100%);
+    border-color: #cbe8d8;
+    box-shadow: 0 12px 28px rgba(46, 204, 113, .1);
+    animation: analysisNextReady .45s ease both;
+  }
+}
+
+.analysis-next-step-icon {
+  display: grid;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  font-size: 20px;
+  color: #2ecc71;
+  background: #e9f9f0;
+  border-radius: 13px;
+  place-items: center;
+  transition: transform .25s ease, background-color .25s ease;
+
+  .analysis-next-step.is-ready & {
+    color: #fff;
+    background: linear-gradient(135deg, #45ce7d, #22a65c);
+    transform: rotate(-4deg) scale(1.03);
+  }
+}
+
+.analysis-next-step-copy {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+
+  .analysis-next-step-kicker {
+    font-size: 10px;
+    font-weight: 750;
+    color: #5c9273;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+
+  strong {
+    font-size: 13px;
+    font-weight: 750;
+    line-height: 1.45;
+    color: #2b4436;
+  }
+
+  p {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.55;
+    color: #7e9087;
+  }
+}
+
+.analysis-next-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.analysis-next-back.el-button {
+  position: relative;
+  height: 36px;
+  padding: 0 17px;
+  margin-left: 0;
+  overflow: hidden;
+  font-weight: 700;
+  color: #347557;
+  background: linear-gradient(135deg, #fbfffd 0%, #ecf9f1 100%);
+  border-color: #bfe3d0;
+  border-radius: 11px;
+  box-shadow: 0 5px 13px rgba(46, 148, 95, .08);
+  transition: color .2s ease, background-color .2s ease, border-color .2s ease, transform .2s ease,
+    box-shadow .2s ease;
+
+  &::before {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -45%;
+    width: 35%;
+    content: "";
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .82), transparent);
+    transform: skewX(-18deg);
+    transition: left .48s ease;
+    pointer-events: none;
+  }
+
+  &:hover,
+  &:focus {
+    color: #1f8d51;
+    background: linear-gradient(135deg, #f6fff9 0%, #e2f7eb 100%);
+    border-color: #a9dcc0;
+    box-shadow: 0 8px 18px rgba(46, 148, 95, .15);
+    transform: translateY(-2px);
+  }
+
+  &:hover::before,
+  &:focus::before {
+    left: 112%;
+  }
+
+  &:active {
+    box-shadow: 0 3px 8px rgba(46, 148, 95, .1);
+    transform: translateY(0) scale(.98);
+  }
+}
+
+@keyframes analysisNextReady {
+  from {
+    opacity: .6;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media screen and (max-width: 991px) {
+
+  .analysis-next-step {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .analysis-next-actions {
+    justify-content: flex-end;
+    width: 100%;
+  }
 
   .analysis-hero {
     align-items: flex-start;
@@ -4634,7 +4991,8 @@ export default {
   .ongoing-task-status i,
   .ongoing-refresh i,
   .analysis-hero-refresh i,
-  .analysis-hero-icon-ping {
+  .analysis-hero-icon-ping,
+  .analysis-hero-eyebrow-dot {
     animation: none !important;
   }
 

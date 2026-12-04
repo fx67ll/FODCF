@@ -30,9 +30,9 @@
             @input="handleCombinationFilterInput" @keyup.enter.native="handleCombinationQuery" />
         </el-form-item>
         <el-form-item label="关联比赛" prop="matchId" label-width="auto" v-if="isMoreCombinationQuery">
-          <el-input :value="combinationMatchLabel" readonly clearable placeholder="请选择关联比赛"
-            prefix-icon="el-icon-football" style="width: 220px" @click.native="openCombinationMatchQuery"
-            @clear="clearCombinationMatch" />
+          <el-input :value="combinationMatchLabel" class="dortmund-clickable-input" readonly clearable
+            placeholder="请选择关联比赛" prefix-icon="el-icon-football" style="width: 220px"
+            @click.native="openCombinationMatchQuery" @clear="clearCombinationMatch" />
         </el-form-item>
         <el-form-item label="核验状态" prop="verificationStatus" label-width="auto">
           <el-select v-model="combinationQuery.verificationStatus" placeholder="请选择核验状态" clearable style="width: 220px"
@@ -250,216 +250,9 @@
       </div>
     </div>
 
-    <dortmund-detail-drawer :visible.sync="generationVisible" title="生成批次详情"
-      :subtitle="generationDetail.generationCode ? `批次编码 · ${generationDetail.generationCode}` : '查看批次状态、业务输入与生成组合'"
-      icon="el-icon-time" tone="green" size="1160px" :loading="generationLoading" feature="return">
-      <dortmund-detail-card title="批次概览" icon="el-icon-data-analysis" tone="green">
-        <dortmund-detail-block variant='metric' tone='green' :items='generationMetricItems' />
-      </dortmund-detail-card>
-
-      <dortmund-detail-card title="批次生命周期" icon="el-icon-time" tone="green" subtitle="独立追踪任务创建、证据流程与批次完成节点">
-        <dortmund-detail-block variant='timeline' tone='green' :items='generationLifecycle' />
-        <el-alert v-if="generationDetail.generationStatus === '2'" class="return-detail-alert-block" type="error"
-          :closable="false" show-icon :title="generationDetail.generationRemark || '生成失败，没有产生可用的半截数据。'" />
-        <el-alert v-if="generationDetail.generationStatus === '3'" class="return-detail-alert-block" type="warning"
-          :closable="false" show-icon title="人工AI任务已创建。导出任务已内嵌完整处理提示词，交给第三方AI后再导入标准化结果完成批次。" />
-        <el-alert v-if="generationDetail.aiEvidenceError" class="return-detail-alert-block" type="error"
-          :closable="false" show-icon :title="`证据流程：${generationDetail.aiEvidenceError}`" />
-      </dortmund-detail-card>
-
-      <dortmund-detail-card v-if="showAiWorkflow" title="AI分析工作流" icon="el-icon-share" tone="green"
-        subtitle="追溯规划、检索、分析、校验与落库；异常和偏置会给出诊断提示">
-        <return-ai-workflow :generation="generationDetail" :can-view-raw="hasRemarkQueryPermission" />
-      </dortmund-detail-card>
-
-      <manual-ai-task-panel ref="manualAiTaskPanel" :generation-id="generationDetail.generationId || null"
-        :generation-code="generationDetail.generationCode || ''"
-        :generation-status="generationDetail.generationStatus || null"
-        :result-source="generationDetail.resultSource || ''" :generated-count="generationDetail.generatedCount || 0"
-        @imported="handleManualImported" />
-
-      <dortmund-detail-card v-if="generationInputSummary" title="业务输入摘要" icon="el-icon-document" tone="green">
-        <pre class="return-input-summary">{{ generationInputSummary }}</pre>
-      </dortmund-detail-card>
-
-      <dortmund-detail-card title="批次组合" icon="el-icon-collection-tag" tone="green"
-        :subtitle="`共 ${(generationDetail.combinations || []).length} 条`">
-        <el-table :data="generationDetail.combinations || []" size="small" empty-text="暂无组合">
-          <el-table-column label="回报组合标题" prop="combinationTitle" header-align="center" width="260"
-            show-overflow-tooltip />
-          <el-table-column label="预计回报" header-align="center" align="center" prop="estimatedReturn" width="100" />
-          <el-table-column label="偏差金额" header-align="center" align="center" prop="deviationAmount" width="100">
-            <template slot-scope="scope">
-              <span :class="['deviation-amount', deviationTone(scope.row.deviationAmount)]">
-                <i v-if="deviationIcon(scope.row.deviationAmount)"
-                  :class="deviationIcon(scope.row.deviationAmount)"></i>
-                {{ formatMoneyDisplay(scope.row.deviationAmount) }}
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="AI置信度" header-align="center" align="center" prop="aiConfidence" width="100">
-            <template slot-scope="scope">{{ formatConfidence(scope.row.aiConfidence) }}</template>
-          </el-table-column>
-          <el-table-column label="AI风险提示" header-align="center" prop="riskNotes" min-width="180"
-            show-overflow-tooltip />
-          <el-table-column label="采用状态" header-align="center" align="center" prop="adoptedFlag" width="100"
-            fixed="right">
-            <template slot-scope="scope">
-              <el-tag :type="scope.row.adoptedFlag === 'Y' ? 'success' : 'info'" size="mini">
-                {{ scope.row.adoptedFlag === "Y" ? "已采用" : "未采用" }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="核验状态" header-align="center" align="center" prop="verificationStatus" width="110"
-            fixed="right">
-            <template slot-scope="scope">
-              <dortmund-verification-status-tag :status="scope.row.verificationStatus" />
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" header-align="center" align="center" class-name="dortmund-action-column"
-            width="110" fixed="right">
-            <template slot-scope="scope">
-              <dortmund-action-button label="查看" icon="el-icon-document" action="detail"
-                @click="handleCombinationDetail(scope.row)" />
-              <dortmund-action-button v-if="scope.row.adoptedFlag !== 'Y'" label="采用" icon="el-icon-check"
-                action="adopt" :disabled="Boolean(scope.row.planLinked)"
-                :title="scope.row.planLinked ? '已被方案计划引用，不能调整采用状态' : '采用'"
-                :loading="reviewingId === scope.row.combinationId" v-hasPermi="['dortmund:return:review']"
-                @click="handleReview(scope.row, 'Y')" />
-              <dortmund-action-button v-else label="不采用" icon="el-icon-close" action="reject"
-                :disabled="Boolean(scope.row.planLinked)" :title="scope.row.planLinked ? '已被方案计划引用，不能调整采用状态' : '不采用'"
-                :loading="reviewingId === scope.row.combinationId" v-hasPermi="['dortmund:return:review']"
-                @click="handleReview(scope.row, 'N')" />
-            </template>
-          </el-table-column>
-        </el-table>
-      </dortmund-detail-card>
-      <template slot="footer">
-        <el-button class="dortmund-theme-cancel" icon="el-icon-close" @click="generationVisible = false">关闭</el-button>
-      </template>
-    </dortmund-detail-drawer>
-
-    <el-drawer :visible.sync="historyVisible" title="回报组合历史批次" size="1044px" append-to-body destroy-on-close
-      custom-class="return-drawer return-history-drawer dortmund-theme-drawer" :wrapper-closable="false" @opened="handleBatchQuery">
-      <template slot="title">
-        <div class="return-drawer-heading">
-          <div class="return-drawer-heading-icon"><i class="el-icon-time"></i></div>
-          <div class="return-drawer-heading-copy">
-            <strong>回报组合历史批次</strong>
-            <span>查看生成记录、处理状态与组合数量</span>
-          </div>
-          <div class="return-drawer-heading-tools">
-            <span class="return-drawer-chip">共 {{ batchTotal }} 批</span>
-            <dortmund-export-menu title="回报组合批次" endpoint="/dortmund/return/generation/export"
-              :params="buildBatchExportParams" permission="dortmund:return:export"
-              file-prefix="dortmund-return-generation" button-label="导出批次" />
-          </div>
-        </div>
-      </template>
-      <div class="return-drawer-body dl-page">
-        <el-form ref="batchQueryForm" :model="batchQuery" class="history-batch-filter dl-filter" size="small"
-          :inline="true">
-          <el-form-item label="批次状态" prop="generationStatus" label-width="auto">
-            <el-select v-model="batchQuery.generationStatus" placeholder="请选择批次状态" clearable style="width: 140px"
-              popper-class="dortmund-theme-popper" @change="handleBatchQuery">
-              <el-option v-for="item in dict.type.fx67ll_ai_analysis_status || []" :key="item.value" :label="item.label"
-                :value="item.value" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="生成模式" prop="generationMode" label-width="auto">
-            <el-select v-model="batchQuery.generationMode" placeholder="请选择生成模式" clearable style="width: 160px"
-              popper-class="dortmund-theme-popper" @change="handleBatchQuery">
-              <el-option label="主观模式" value="S" />
-              <el-option label="AI 模式" value="A" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="任务来源" prop="resultSource" label-width="auto" v-if="isMoreBatchQuery">
-            <el-select v-model="batchQuery.resultSource" placeholder="请选择任务来源" clearable style="width: 150px"
-              popper-class="dortmund-theme-popper" @change="handleBatchQuery">
-              <el-option label="自动AI批次" value="A" />
-              <el-option label="人工AI批次" value="M" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="创建时间" label-width="auto" v-if="isMoreBatchQuery">
-            <el-date-picker v-model="batchDateRange" type="datetimerange" value-format="yyyy-MM-dd HH:mm:ss"
-              range-separator="-" popper-class="dortmund-theme-popper" start-placeholder="开始时间" end-placeholder="结束时间"
-              style="width: 360px" clearable @change="handleBatchQuery" />
-          </el-form-item>
-          <el-form-item class="history-batch-actions">
-            <el-button type="primary" icon="el-icon-search" size="mini" :loading="batchLoading"
-              @click="handleBatchQuery">搜索</el-button>
-            <el-button icon="el-icon-refresh" size="mini" :disabled="batchLoading"
-              @click="resetBatchQuery">重置</el-button>
-            <el-button type="success" class="dl-more-btn"
-              :icon="isMoreBatchQuery ? 'el-icon-zoom-out' : 'el-icon-zoom-in'" size="mini"
-              @click="handleMoreBatchQuery">
-              {{ isMoreBatchQuery ? "关闭高级搜索" : "使用高级搜索" }}
-            </el-button>
-          </el-form-item>
-        </el-form>
-        <div class="history-table-card">
-          <div class="history-table-heading">
-            <div>
-              <strong>生成记录</strong>
-              <span v-if="batchList.length">当前页 {{ batchList.length }} 条</span>
-            </div>
-            <i class="el-icon-sort"></i>
-          </div>
-          <div class="history-table-wrap">
-            <el-table v-loading="batchLoading" :data="batchList" row-key="generationId" size="small"
-              class="history-table">
-              <el-table-column label="批次编码" prop="generationCode" min-width="175" show-overflow-tooltip fixed="left" />
-              <el-table-column label="模式" align="center" prop="generationMode" width="100">
-                <template slot-scope="scope">{{ formatGenerationMode(scope.row.generationMode) }}</template>
-              </el-table-column>
-              <el-table-column label="状态" align="center" prop="generationStatus" width="100">
-                <template slot-scope="scope">
-                  <dict-tag :options="dict.type.fx67ll_ai_analysis_status" :value="scope.row.generationStatus" />
-                </template>
-              </el-table-column>
-              <el-table-column label="批次类型" align="center" width="130">
-                <template slot-scope="scope">
-                  <el-tag :type="generationTaskType(scope.row).type" size="mini">
-                    {{ generationTaskType(scope.row).label }}
-                  </el-tag>
-                </template>
-              </el-table-column>
-              <el-table-column label="基础金额" align="center" prop="inputAmount" width="100" />
-              <el-table-column label="目标金额" align="center" prop="targetAmount" width="100" />
-              <el-table-column label="组合数" align="center" prop="generatedCount" width="80" />
-              <el-table-column label="完成时间" align="center" prop="finishedTime" width="150" fixed="right"
-                class-name="dortmund-nowrap-cell">
-                <template slot-scope="scope">{{ parseTime(scope.row.finishedTime, "{y}-{m}-{d} {h}:{i}:{s}") || "-"
-                }}</template>
-              </el-table-column>
-              <el-table-column label="操作" align="center" class-name="dortmund-action-column" width="120" fixed="right">
-                <template slot-scope="scope">
-                  <dortmund-action-button label="详情" icon="el-icon-document" action="detail"
-                    v-hasPermi="['dortmund:return:query']" @click="handleGenerationDetail(scope.row)" />
-                  <dortmund-action-button v-if="isManualTaskRow(scope.row)" label="导出任务" icon="el-icon-download"
-                    action="download" v-hasPermi="['dortmund:return:generate']"
-                    @click="handleManualTaskExport(scope.row)" />
-                  <dortmund-action-button v-if="isManualTaskRow(scope.row)" label="导入结果" icon="el-icon-upload2"
-                    action="upload" v-hasPermi="['dortmund:return:generate']"
-                    @click="handleManualTaskImport(scope.row)" />
-                </template>
-              </el-table-column>
-            </el-table>
-          </div>
-          <pagination v-show="batchTotal > 0" :total="batchTotal" popper-class="dortmund-theme-popper"
-            :page.sync="batchQuery.pageNum" :limit.sync="batchQuery.pageSize" :page-sizes="pageSizes"
-            @pagination="getBatchList" />
-          <div v-if="!batchLoading && !batchList.length" class="history-empty">
-            <i class="el-icon-time"></i>
-            <span>暂无符合条件的历史批次</span>
-            <el-button type="text" class="dortmund-theme-text" @click="resetBatchQuery">清除筛选</el-button>
-          </div>
-        </div>
-      </div>
-    </el-drawer>
-
     <el-drawer :visible.sync="orphanImageVisible" title="孤儿图片清理" size="980px" append-to-body destroy-on-close
-      custom-class="return-drawer return-orphan-drawer dortmund-theme-drawer" :wrapper-closable="false" @opened="initializeOrphanQuery">
+      custom-class="return-drawer return-orphan-drawer dortmund-theme-drawer" :wrapper-closable="false"
+      @opened="initializeOrphanQuery">
       <template slot="title">
         <div class="return-drawer-heading">
           <div class="return-drawer-heading-icon is-amber"><i class="el-icon-delete"></i></div>
@@ -546,9 +339,9 @@
     </el-drawer>
 
     <!-- 异步任务监控：仅具备监控查询权限时显示，按需轮询并在抽屉关闭后立即停止额外查询。 -->
-    <el-drawer :visible.sync="asyncMonitorVisible" title="异步任务监控" size="1080px" append-to-body destroy-on-close
-      custom-class="return-drawer return-monitor-drawer dortmund-theme-drawer" :wrapper-closable="false" @opened="startAsyncMonitorPolling"
-      @closed="stopAsyncMonitorPolling">
+    <el-drawer :visible.sync="asyncMonitorVisible" title="异步任务监控" size="1180px" append-to-body destroy-on-close
+      custom-class="return-drawer return-monitor-drawer dortmund-theme-drawer" :wrapper-closable="false"
+      @opened="startAsyncMonitorPolling" @closed="stopAsyncMonitorPolling">
       <template slot="title">
         <div class="return-drawer-heading">
           <div class="return-drawer-heading-icon"><i class="el-icon-monitor"></i></div>
@@ -563,8 +356,7 @@
             <span class="return-drawer-chip" :class="{ 'is-refreshing': asyncMonitorLoading }">
               更新于 {{ asyncMonitorRefreshLabel }}
             </span>
-            <el-tooltip content="开启后每 20 秒自动更新监控数据；关闭后打开监控或点击刷新时查询一次。设置会保存在本机浏览器。"
-              placement="bottom" :open-delay="250">
+            <el-tooltip content="开启后每 20 秒自动更新监控数据；关闭后打开监控或点击刷新时查询一次。设置会保存在本机浏览器。" placement="bottom" :open-delay="250">
               <div class="async-monitor-polling-control" :class="{ 'is-off': !asyncMonitorAutoPolling }">
                 <span>自动刷新</span>
                 <el-switch v-model="asyncMonitorAutoPolling" active-color="#2ecc71" inactive-color="#b9c9c1"
@@ -619,7 +411,7 @@
           </header>
           <el-table :data="runningTasks" size="mini" border class="async-monitor-table"
             :row-class-name="runningTaskRowClass" empty-text="当前没有运行中的异步分析任务">
-            <el-table-column label="批次编码" prop="generationCode" min-width="180" show-overflow-tooltip />
+            <el-table-column label="批次编码" prop="generationCode" width="170" show-overflow-tooltip />
             <el-table-column label="模式" width="82" align="center">
               <template slot-scope="scope">{{ formatGenerationMode(scope.row.generationMode) }}</template>
             </el-table-column>
@@ -651,7 +443,7 @@
             <el-table-column label="受理时间" width="150" align="center">
               <template slot-scope="scope">{{ formatDateTime(scope.row.startedTime) }}</template>
             </el-table-column>
-            <el-table-column label="最新备注" prop="generationRemark" min-width="190" show-overflow-tooltip />
+            <el-table-column label="最新备注" prop="generationRemark" min-width="200" show-overflow-tooltip />
             <el-table-column label="操作" width="128" align="center" fixed="right" class-name="dortmund-action-column">
               <template slot-scope="scope">
                 <el-button v-hasPermi="['dortmund:return:monitor:stop']" type="text" size="mini"
@@ -708,17 +500,17 @@
       <return-analysis-result v-else :combination="combinationDetail" :batch="combinationBatchContext"
         :can-view-reason="hasRemarkQueryPermission" />
 
-      <dortmund-odds-statistics-panel :rows="combinationDetail.oddsStatistics || []"
-        title="组合倍率选择统计" subtitle="逐场展示组合已选倍率、倍率快照与比赛赛果，数据由后端 SQL 聚合返回" />
+      <dortmund-odds-statistics-panel :rows="combinationDetail.oddsStatistics || []" title="组合倍率选择统计"
+        subtitle="逐场展示组合已选倍率、倍率快照与比赛赛果，数据由后端 SQL 聚合返回" />
 
-      <dortmund-actual-metrics-editor :combination="combinationDetail"
-        :locked="Boolean(combinationDetail.planLinked)" @saved="handleActualMetricsSaved" />
+      <dortmund-actual-metrics-editor :combination="combinationDetail" :locked="Boolean(combinationDetail.planLinked)"
+        @saved="handleActualMetricsSaved" />
 
-      <dortmund-detail-card v-if="hasImageQueryPermission" title="组合图片" icon="el-icon-picture-outline" tone="amber">
-        <return-image-upload :combination-id="combinationDetail.combinationId || null"
+      <dortmund-detail-card v-if="hasImageQueryPermission" title="组合图片" icon="el-icon-picture-outline" tone="amber"
+        icon-variant="voucher">
+        <dortmund-return-image-upload :combination-id="combinationDetail.combinationId || null"
           :images="combinationDetail.images || []" :adopted-flag="combinationDetail.adoptedFlag || ''"
-          :can-upload="hasImageUploadPermission"
-          @changed="refreshCombinationDetail(false)" />
+          :can-upload="hasImageUploadPermission" @changed="refreshCombinationDetail(false)" />
       </dortmund-detail-card>
 
       <template slot="footer">
@@ -744,6 +536,12 @@
 
     <dortmund-match-selector-modal :visible.sync="combinationMatchSelectorVisible"
       :selected-items="combinationMatch ? [combinationMatch] : []" @confirm="handleCombinationMatchConfirm" />
+
+    <return-history-drawer ref="historyDrawer" :visible.sync="historyVisible" :shifted="historyVisible && generationVisible"
+      @view-generation="handleGenerationDetail" @changed="handleGenerationChanged" />
+    <return-generation-drawer ref="generationDrawer" :visible.sync="generationVisible"
+      :generation-id="generationId" :seed="generationSeed" :level="2" @view-combination="handleGenerationCombination"
+      @changed="handleGenerationChanged" @closed="resetGenerationDrawer" />
   </div>
 </template>
 
@@ -759,11 +557,8 @@ import {
   cleanupReturnAsyncTasks,
   deleteOrphanReturnImages,
   getCombination,
-  getGeneration,
-  getManualTask,
   getReturnAsyncMonitor,
   listCombination,
-  listGeneration,
   listOrphanReturnImages,
   rejectCombination,
   stopReturnAsyncTask,
@@ -772,7 +567,6 @@ import {
 import DortmundMatchSelectorModal from "@/views/fx67ll/dortmund/other/component/DortmundMatchSelectorModal/index";
 import DortmundDetailDrawer from "@/views/fx67ll/dortmund/other/component/DortmundDetailDrawer/index";
 import DortmundDetailCard from "@/views/fx67ll/dortmund/other/component/DortmundDetailCard/index";
-import DortmundDetailBlock from "@/views/fx67ll/dortmund/other/component/DortmundDetailBlock/index";
 import DortmundActionButton from "@/views/fx67ll/dortmund/other/component/DortmundActionButton/index";
 import DortmundVerificationStatusTag
   from "@/views/fx67ll/dortmund/other/component/DortmundVerificationStatusTag/index";
@@ -781,20 +575,19 @@ import DortmundActualMetricsEditor
   from "@/views/fx67ll/dortmund/other/component/DortmundActualMetricsEditor/index";
 import DortmundOddsStatisticsPanel
   from "@/views/fx67ll/dortmund/other/component/DortmundOddsStatisticsPanel/index";
-import ReturnImageUpload from "./components/ReturnImageUpload/index";
-import ManualAiTaskPanel from "./components/ManualAiTaskPanel/index";
-import ReturnAiWorkflow from "./components/ReturnAiWorkflow/index";
+import DortmundReturnImageUpload
+  from "@/views/fx67ll/dortmund/other/component/DortmundReturnImageUpload/index";
 import ReturnAnalysisResult from "./components/ReturnAnalysisResult/index";
 import ReturnManualResult from "./components/ReturnManualResult/index";
+import ReturnHistoryDrawer from "./components/ReturnHistoryDrawer/index";
+import ReturnGenerationDrawer from "./components/ReturnGenerationDrawer/index";
 import {
   DORTMUND_DISPLAY_FORMAT,
   DORTMUND_PAGINATION,
   DORTMUND_PREFERENCE_KEYS,
   DORTMUND_RETURN_POLLING,
   DORTMUND_RETURN_VERIFICATION_STATUS,
-  formatPreferenceDimensionSummary,
   getReturnVerificationOption,
-  getPreferenceLabel,
 } from "@/views/fx67ll/dortmund/other/config/moduleConfig";
 
 import { formatAuditActor } from "@/views/fx67ll/dortmund/other/utils/audit";
@@ -808,35 +601,23 @@ export default {
   name: "DortmundReturnCombination",
   dicts: ["fx67ll_dortmund_odds_type", "fx67ll_ai_analysis_status"],
   components: {
-    DortmundMatchSelectorModal, ReturnImageUpload, ManualAiTaskPanel,
-    ReturnAiWorkflow, ReturnAnalysisResult, ReturnManualResult,
-    DortmundDetailDrawer, DortmundDetailCard, DortmundActionButton, DortmundDetailBlock,
+    DortmundMatchSelectorModal, DortmundReturnImageUpload,
+    ReturnAnalysisResult, ReturnManualResult,
+    ReturnHistoryDrawer, ReturnGenerationDrawer,
+    DortmundDetailDrawer, DortmundDetailCard, DortmundActionButton,
     DortmundVerificationStatusTag, DortmundExportMenu, DortmundActualMetricsEditor,
     DortmundOddsStatisticsPanel,
   },
   data() {
     return {
-      batchList: [],
-      batchTotal: 0,
-      batchLoading: false,
       historyVisible: false,
-      isMoreBatchQuery: false,
-      batchDateRange: [],
-      batchQuery: {
-        pageNum: 1,
-        pageSize: DORTMUND_PAGINATION.defaultPageSize,
-        generationStatus: null,
-        generationMode: null,
-        resultSource: null,
-        beginCreateTime: null,
-        endCreateTime: null,
-      },
       generationVisible: false,
-      generationLoading: false,
-      generationDetail: {},
+      generationId: null,
+      generationSeed: {},
       combinationVisible: false,
       combinationLoading: false,
       combinationDetail: {},
+      combinationBatchSnapshot: {},
       combinationList: [],
       combinationTotal: 0,
       combinationListLoading: false,
@@ -933,33 +714,6 @@ export default {
         },
       ];
     },
-    generationMetricItems() {
-      return [
-        { label: '生成模式', value: this.formatGenerationMode(this.generationDetail.generationMode), icon: 'el-icon-magic-stick' },
-        { label: '批次状态', value: this.formatGenerationStatus(this.generationDetail.generationStatus), icon: 'el-icon-data-analysis', state: this.generationDetail.generationStatus === '1' ? 'success' : (this.generationDetail.generationStatus === '2' ? 'danger' : 'warning') },
-        { label: '结果来源', value: this.formatResultSource(this.generationDetail.resultSource), icon: 'el-icon-connection' },
-        { label: '基础金额', value: this.generationDetail.inputAmount || '-', icon: 'el-icon-money' },
-        { label: '目标金额', value: this.generationDetail.targetAmount || '-', icon: 'el-icon-aim' },
-        { label: '组合数', value: this.generationDetail.generatedCount || 0, icon: 'el-icon-collection-tag' },
-        { label: '完成时间', value: this.parseTime(this.generationDetail.finishedTime, '{y}-{m}-{d} {h}:{i}:{s}') || '-', icon: 'el-icon-time' },
-      ];
-    },
-    generationLifecycle() {
-      const items = [
-        { label: '任务创建', value: this.parseTime(this.generationDetail.createTime, '{y}-{m}-{d} {h}:{i}:{s}') || '-', icon: 'el-icon-time' },
-        { label: '批次完成', value: this.parseTime(this.generationDetail.finishedTime, '{y}-{m}-{d} {h}:{i}:{s}') || '-', icon: 'el-icon-circle-check', state: this.generationDetail.generationStatus === '1' ? 'success' : 'warning' },
-      ];
-      if (!this.isManualGeneration) {
-        items.splice(1, 0, {
-          label: '证据流程',
-          value: this.generationDetail.generationMode === 'A'
-            ? this.formatEvidenceStatus(this.generationDetail.aiEvidenceStatus) : '非AI模式',
-          icon: 'el-icon-share',
-          state: this.generationDetail.aiEvidenceError ? 'danger' : 'success',
-        });
-      }
-      return items;
-    },
     hasImageUploadPermission() {
       return checkPermi(["dortmund:return:image:upload"]);
     },
@@ -967,18 +721,9 @@ export default {
       return checkPermi(["dortmund:return:remark:query"]);
     },
     combinationBatchContext() {
-      if (!this.generationDetail || !this.combinationDetail) return null;
-      if (!this.generationDetail.generationId || !this.combinationDetail.generationId) return null;
-      return String(this.generationDetail.generationId) === String(this.combinationDetail.generationId)
-        ? this.generationDetail : null;
-    },
-    isManualGeneration() {
-      return ['M', 'L'].includes(String(this.generationDetail.resultSource || ''));
-    },
-    showAiWorkflow() {
-      // 待人工批次和人工来源批次都不展示自动AI工作流，避免详情页把人工任务误判为自动分析。
-      if (!this.generationDetail.generationId || this.isManualGeneration) return false;
-      return String(this.generationDetail.generationStatus || '') !== '3';
+      const batch = this.combinationBatchSnapshot;
+      if (!batch || !batch.generationId || !this.combinationDetail.generationId) return null;
+      return String(batch.generationId) === String(this.combinationDetail.generationId) ? batch : null;
     },
     combinationIsManual() {
       const combinationSource = String(this.combinationDetail.resultSource || '');
@@ -986,23 +731,7 @@ export default {
       if (this.combinationBatchContext) {
         return ['M', 'L'].includes(String(this.combinationBatchContext.resultSource || ''));
       }
-      return String(this.generationDetail.generationId || '') === String(this.combinationDetail.generationId || '')
-        && this.isManualGeneration;
-    },
-    generationInputSummary() {
-      const snapshot = this.generationDetail.requestSnapshot;
-      if (!snapshot) {
-        return "";
-      }
-      try {
-        const value = JSON.parse(snapshot);
-        const dimensionSummary = formatPreferenceDimensionSummary(value.preferenceDimensions);
-        return `模式：${this.formatGenerationMode(value.generationMode)}\n偏好：${getPreferenceLabel(value.preferenceCode)}`
-          + `${dimensionSummary ? `\n组合维度：${dimensionSummary}` : ""}`
-          + `\n基础金额：${value.inputAmount}\n目标金额：${value.targetAmount}\n比赛：已选 ${(value.matchIds || []).length} 场`;
-      } catch (error) {
-        return snapshot;
-      }
+      return false;
     },
     combinationMatchLabel() {
       if (!this.combinationMatch) {
@@ -1325,57 +1054,10 @@ export default {
       }
       return { label: "自动AI", type: "info" };
     },
-    isManualTaskRow(row) {
-      return Boolean(row) && ["2", "3"].includes(String(row.generationStatus));
-    },
     openAnalysisPage() {
       // 每次点击生成独立标签页实例，保留正在运行的批次页面和表单状态。
       const instance = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
       this.$router.push({ path: "/dortmund/return-analysis/index", query: { instance } });
-    },
-    getBatchList() {
-      this.batchLoading = true;
-      this.batchQuery.beginCreateTime = null;
-      this.batchQuery.endCreateTime = null;
-      if (this.batchDateRange && this.batchDateRange.length === 2) {
-        this.batchQuery.beginCreateTime = this.batchDateRange[0];
-        this.batchQuery.endCreateTime = this.batchDateRange[1];
-      }
-      listGeneration(this.batchQuery).then((response) => {
-        this.batchList = response.rows || [];
-        this.batchTotal = response.total || 0;
-      }).catch(() => {
-        this.batchList = [];
-        this.batchTotal = 0;
-      }).finally(() => {
-        this.batchLoading = false;
-      });
-    },
-    handleBatchQuery() {
-      this.batchQuery.pageNum = 1;
-      this.getBatchList();
-    },
-    handleMoreBatchQuery() {
-      this.isMoreBatchQuery = !this.isMoreBatchQuery;
-    },
-    resetBatchQuery() {
-      this.batchQuery.generationStatus = null;
-      this.batchQuery.generationMode = null;
-      this.batchQuery.resultSource = null;
-      this.batchDateRange = [];
-      this.handleBatchQuery();
-    },
-    buildBatchExportParams() {
-      const params = { ...this.batchQuery };
-      delete params.pageNum;
-      delete params.pageSize;
-      params.beginCreateTime = null;
-      params.endCreateTime = null;
-      if (this.batchDateRange && this.batchDateRange.length === 2) {
-        params.beginCreateTime = this.batchDateRange[0];
-        params.endCreateTime = this.batchDateRange[1];
-      }
-      return params;
     },
     handleCombinationSelectionChange(selection) {
       this.selectedCombinationIds = (selection || []).map((item) => item.combinationId);
@@ -1522,11 +1204,8 @@ export default {
           : row);
       }
       const refreshTasks = [];
-      if (this.generationVisible && this.generationDetail.generationId) {
-        refreshTasks.push(getGeneration(this.generationDetail.generationId).then((response) => {
-          this.generationDetail = (response && response.data) || {};
-        }).catch(() => {
-        }));
+      if (this.generationVisible && this.$refs.generationDrawer) {
+        refreshTasks.push(this.$refs.generationDrawer.refreshDetail(false));
       }
       if (this.combinationVisible && this.combinationDetail.combinationId
         && (!statusMap.size || statusMap.has(this.combinationDetail.combinationId))) {
@@ -1813,64 +1492,35 @@ export default {
       if (value === "Q") return "warning";
       return "info";
     },
-    handleGenerationDetail(row, openImport = false) {
-      const snapshot = { ...(row || {}) };
-      this.generationDetail = snapshot;
+    handleGenerationDetail(row) {
+      if (!row || !this.normalizePositiveId(row.generationId)) return;
+      this.generationSeed = { ...row };
+      this.generationId = row.generationId;
       this.generationVisible = true;
-      this.generationLoading = true;
-      getGeneration(row.generationId).then((response) => {
-        this.generationDetail = { ...snapshot, ...((response && response.data) || {}) };
-        if (openImport) {
-          this.$nextTick(() => {
-            const panel = this.$refs.manualAiTaskPanel;
-            if (panel && typeof panel.openImportDialog === "function") {
-              panel.openImportDialog();
-            }
-          });
-        }
-      }).catch(() => {
-        // 接口异常时保留列表快照，避免批次详情抽屉空白
-      }).finally(() => {
-        this.generationLoading = false;
-      });
     },
-    handleManualTaskExport(row) {
-      if (!row || !row.generationId) return;
-      getManualTask(row.generationId).then((response) => {
-        const task = (response && response.data) || {};
-        if (!task.taskId || !task.responseContract || !task.exportPrompt) {
-          throw new Error("manual-task-invalid");
-        }
-        const content = JSON.stringify(task, null, 2);
-        const blob = new Blob([content], { type: "application/json;charset=utf-8" });
-        this.$download.saveAs(blob, `dortmund-return-manual-task-${row.generationId}.json`);
-        this.$modal.msgSuccess("人工AI任务已导出，完整处理提示词已内嵌，可直接交给第三方AI");
-      }).catch(() => {
-        this.$modal.msgError("人工AI任务导出失败，请刷新批次后重试");
-      });
+    resetGenerationDrawer() {
+      this.generationId = null;
+      this.generationSeed = {};
     },
-    handleManualTaskImport(row) {
-      if (!row || !row.generationId) return;
-      this.handleGenerationDetail(row, true);
-    },
-    handleManualImported() {
-      const generationId = this.generationDetail.generationId;
-      if (!generationId) return;
-      getGeneration(generationId).then((response) => {
-        this.generationDetail = (response && response.data) || {};
-      }).catch(() => {
-      });
-      this.getBatchList();
+    handleGenerationChanged() {
       this.getCombinationList();
+      if (this.historyVisible && this.$refs.historyDrawer) {
+        this.$refs.historyDrawer.refresh();
+      }
     },
-    handleCombinationDetail(row) {
+    handleGenerationCombination(payload) {
+      if (!payload || !payload.combination) return;
+      this.combinationBatchSnapshot = { ...(payload.batch || {}) };
+      this.handleCombinationDetail(payload.combination, true);
+    },
+    handleCombinationDetail(row, preserveBatchContext = false) {
       if (!row || !this.isPositiveId(row.combinationId)) {
         this.$modal.msgWarning("该回报组合编号无效，请刷新列表后重试");
         return;
       }
-      // 保留已打开的上级抽屉；仅在没有批次上下文时清理旧快照，避免组合详情误用旧来源。
-      if (!this.generationVisible) {
-        this.generationDetail = {};
+      // 普通列表入口清理旧批次上下文；历史批次内打开时沿用它展示对应分析摘要。
+      if (!preserveBatchContext) {
+        this.combinationBatchSnapshot = {};
       }
       this.combinationDetail = { ...(row || {}) };
       this.combinationVisible = true;
@@ -1912,14 +1562,11 @@ export default {
       }).then(() => {
         this.$modal.msgSuccess(`${action}成功`);
         const refreshTasks = [this.getCombinationList()];
-        if (this.historyVisible) {
-          refreshTasks.push(this.getBatchList());
+        if (this.generationVisible && this.$refs.generationDrawer) {
+          refreshTasks.push(this.$refs.generationDrawer.refreshDetail(false));
         }
-        if (this.generationVisible && this.generationDetail.generationId) {
-          refreshTasks.push(getGeneration(this.generationDetail.generationId).then((response) => {
-            this.generationDetail = (response && response.data) || {};
-          }).catch(() => {
-          }));
+        if (this.historyVisible && this.$refs.historyDrawer) {
+          refreshTasks.push(this.$refs.historyDrawer.refresh());
         }
         if (this.combinationVisible
           && this.combinationDetail.combinationId === combination.combinationId) {
@@ -3024,7 +2671,7 @@ export default {
     pointer-events: none;
   }
 
-  .async-monitor-section-heading > div > i {
+  .async-monitor-section-heading>div>i {
     animation: asyncMonitorIconPulse 1.9s ease-in-out infinite;
   }
 }
@@ -3105,11 +2752,11 @@ export default {
     background: #f5faf7;
   }
 
-  ::v-deep .el-table__body tr > td {
+  ::v-deep .el-table__body tr>td {
     transition: background-color .2s ease;
   }
 
-  ::v-deep .el-table__body tr:hover > td {
+  ::v-deep .el-table__body tr:hover>td {
     background: #f1faf5 !important;
   }
 
@@ -3133,12 +2780,12 @@ export default {
     animation-delay: .16s;
   }
 
-  ::v-deep .async-task-row.is-running > td:first-child {
+  ::v-deep .async-task-row.is-running>td:first-child {
     box-shadow: inset 3px 0 0 #2ecc71;
   }
 
-  ::v-deep .async-task-row.is-stale > td:first-child,
-  ::v-deep .async-task-row.is-abnormal > td:first-child {
+  ::v-deep .async-task-row.is-stale>td:first-child,
+  ::v-deep .async-task-row.is-abnormal>td:first-child {
     box-shadow: inset 3px 0 0 #e6a23c;
   }
 }
@@ -3234,49 +2881,110 @@ export default {
 }
 
 @keyframes asyncMonitorPulse {
-  0% { box-shadow: 0 0 0 0 rgba(46, 204, 113, .38); }
-  70% { box-shadow: 0 0 0 8px rgba(46, 204, 113, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(46, 204, 113, 0); }
+  0% {
+    box-shadow: 0 0 0 0 rgba(46, 204, 113, .38);
+  }
+
+  70% {
+    box-shadow: 0 0 0 8px rgba(46, 204, 113, 0);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 rgba(46, 204, 113, 0);
+  }
 }
 
 @keyframes asyncMonitorPulseBlue {
-  0% { box-shadow: 0 0 0 0 rgba(78, 154, 224, .38); }
-  70% { box-shadow: 0 0 0 7px rgba(78, 154, 224, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(78, 154, 224, 0); }
+  0% {
+    box-shadow: 0 0 0 0 rgba(78, 154, 224, .38);
+  }
+
+  70% {
+    box-shadow: 0 0 0 7px rgba(78, 154, 224, 0);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 rgba(78, 154, 224, 0);
+  }
 }
 
 @keyframes asyncMonitorSoftBlink {
-  50% { opacity: .58; }
+  50% {
+    opacity: .58;
+  }
 }
 
 @keyframes asyncMonitorScan {
-  from { background-position: 120% 0; }
-  to { background-position: -120% 0; }
+  from {
+    background-position: 120% 0;
+  }
+
+  to {
+    background-position: -120% 0;
+  }
 }
 
 @keyframes asyncMonitorIconPulse {
-  0%, 100% { transform: scale(1); opacity: .9; }
-  50% { transform: scale(1.12); opacity: 1; }
+
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: .9;
+  }
+
+  50% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
 }
 
 @keyframes asyncMonitorStatIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes asyncMonitorSectionIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes asyncMonitorRowIn {
-  from { opacity: 0; transform: translateX(-5px); }
-  to { opacity: 1; transform: translateX(0); }
+  from {
+    opacity: 0;
+    transform: translateX(-5px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 @keyframes asyncMonitorLeaseShine {
-  0%, 35% { transform: translateX(-100%); }
-  75%, 100% { transform: translateX(220%); }
+
+  0%,
+  35% {
+    transform: translateX(-100%);
+  }
+
+  75%,
+  100% {
+    transform: translateX(220%);
+  }
 }
 
 @media (max-width: 1200px) {
@@ -3452,7 +3160,7 @@ export default {
     box-shadow: 0 4px 12px rgba(46, 204, 113, .09);
   }
 
-  > span {
+  >span {
     font-size: 11px;
     font-weight: 600;
     white-space: nowrap;
@@ -3493,7 +3201,7 @@ export default {
       display: none;
     }
 
-    .async-monitor-polling-control > span {
+    .async-monitor-polling-control>span {
       display: none;
     }
   }

@@ -13,12 +13,12 @@
                 @keyup.enter.native="handleQuery" />
             </el-form-item>
             <el-form-item v-if="isMoreQuery" label="回报组合" prop="combinationId">
-              <el-input :value="formatSelectedCombination(selectedCombination)" readonly placeholder="请选择关联回报组合"
-                @click.native="combinationSelectorVisible = true" />
+              <el-input :value="formatSelectedCombination(selectedCombination)" class="dortmund-clickable-input"
+                readonly placeholder="请选择关联回报组合" @click.native="combinationSelectorVisible = true" />
             </el-form-item>
             <el-form-item v-if="isMoreQuery" label="关联比赛" prop="matchId">
-              <el-input :value="formatSelectedMatch(selectedMatch)" readonly placeholder="请选择关联比赛"
-                @click.native="matchSelectorVisible = true" />
+              <el-input :value="formatSelectedMatch(selectedMatch)" class="dortmund-clickable-input" readonly
+                placeholder="请选择关联比赛" @click.native="matchSelectorVisible = true" />
             </el-form-item>
             <el-form-item label="创建时间">
               <el-date-picker v-model="daterangeCreateTime" style="width: 360px" value-format="yyyy-MM-dd HH:mm:ss"
@@ -109,6 +109,7 @@
 import { listPlan, getPlan, addPlan, updatePlan, delPlan } from "@/api/fx67ll/dortmund/plan";
 import { refreshPlanSummary } from "@/api/fx67ll/dortmund/plan";
 import { checkPermi } from "@/utils/common/permission";
+import { resolveRoutePathByComponent, resolveRoutePathByMenuComponent } from "@/utils/fx67ll/utils";
 
 import DortmundCombinationSelectorModal from "@/views/fx67ll/dortmund/other/component/DortmundCombinationSelectorModal/index";
 import DortmundMatchSelectorModal from "@/views/fx67ll/dortmund/other/component/DortmundMatchSelectorModal/index";
@@ -126,6 +127,11 @@ import filterAutoQuery from "@/views/fx67ll/dortmund/other/utils/filterAutoQuery
 
 // 总览列表展示视图偏好本地持久缓存的key（card卡片视图 list列表视图）
 const VIEW_MODE_KEY = "dortmund-plan-view-mode";
+const PLAN_CREATE_ROUTE_PATH = "/dortmund/plan-create/index";
+const PLAN_EDIT_ROUTE_PATH = "/dortmund/plan-edit/index";
+const PLAN_LIST_PATH = "/ai/solution/plan";
+// 独立修改标签页保存后写刷新标记，原总览标签页重新激活时读取并刷新。
+const PLAN_EDIT_REFRESH_KEY = "dortmund-plan-edit-refresh-required";
 
 export default {
   name: "Plan",
@@ -215,7 +221,7 @@ export default {
     this.viewMode = localStorage.getItem(VIEW_MODE_KEY) === "list" ? "list" : "card";
     // 初始口径与“只看有效数据”一致：展示最近7天创建的方案计划。
     this.daterangeCreateTime = this.buildValidCreateTimeRange();
-    this.getList();
+    this.initializePlanSceneFromRoute();
   },
   activated() {
     // 路由缓存复用时同步本地缓存的展示视图偏好，保持切换即时生效
@@ -223,8 +229,55 @@ export default {
     if (cachedMode !== this.viewMode) {
       this.viewMode = cachedMode;
     }
+    // 独立编写标签页只承载当前表单，不消费总览列表的刷新标记。
+    if (this.isStandaloneSceneRoute()) {
+      return;
+    }
+    if (this.consumeEditRefreshFlag()) {
+      this.getList();
+    }
   },
   methods: {
+    isStandaloneSceneRoute() {
+      return this.$route.path === PLAN_CREATE_ROUTE_PATH || this.$route.path === PLAN_EDIT_ROUTE_PATH;
+    },
+    // 独立新建/修改标签页直接进入编写场景，普通入口继续加载总览列表。
+    initializePlanSceneFromRoute() {
+      if (this.$route.path === PLAN_CREATE_ROUTE_PATH) {
+        this.editMode = "add";
+        this.resetEditScene();
+        this.pageScene = "edit";
+        return;
+      }
+      const planId = this.$route.query.planId;
+      if (planId == null || planId === "") {
+        this.getList();
+        return;
+      }
+      this.editMode = "update";
+      this.resetEditScene();
+      this.pageScene = "edit";
+      this.loadPlanForEdit(planId);
+    },
+    consumeEditRefreshFlag() {
+      if (sessionStorage.getItem(PLAN_EDIT_REFRESH_KEY) !== "1") {
+        return false;
+      }
+      sessionStorage.removeItem(PLAN_EDIT_REFRESH_KEY);
+      return true;
+    },
+    // 返回地址优先按菜单组件解析，避免部署环境调整菜单 path 后跳转失效。
+    resolvePlanListPath() {
+      const componentPath = "fx67ll/dortmund/plan/index";
+      let path = resolveRoutePathByMenuComponent(
+        this.$store.state.permission.menuRouters,
+        componentPath
+      );
+      if (!path) {
+        path = resolveRoutePathByComponent(this.$router, componentPath);
+      }
+      return path || PLAN_LIST_PATH;
+    },
     // 展示视图切换：偏好写入本地缓存，仅切换展示不重新拉取数据
     handleViewModeChange(mode) {
       localStorage.setItem(VIEW_MODE_KEY, mode);
@@ -344,17 +397,22 @@ export default {
       this.single = selection.length !== 1
       this.multiple = !selection.length
     },
-    /** 新增按钮操作：进入编写场景 */
+    /** 新增按钮操作：每次打开独立标签页，支持并行编写多个方案计划。 */
     handleAdd() {
-      this.editMode = "add";
-      this.resetEditScene();
-      this.pageScene = "edit";
+      const instance = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+      this.$router.push({ path: PLAN_CREATE_ROUTE_PATH, query: { instance } });
     },
-    /** 修改按钮操作：拉取详情后进入编写场景 */
+    /** 修改按钮操作：每次打开独立标签页，支持并行编辑多个方案计划。 */
     handleUpdate(row) {
+      const planId = row.planId || this.ids[0];
+      if (!planId) return;
+      const instance = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+      this.$router.push({ path: PLAN_EDIT_ROUTE_PATH, query: { planId: String(planId), instance } });
+    },
+    // 独立标签页内拉取详情并填充编写场景，复用与列表修改一致的数据映射。
+    loadPlanForEdit(planId) {
       this.editMode = "update";
       this.resetEditScene();
-      const planId = row.planId || this.ids
       this.editLoading = true;
       getPlan(planId).then(response => {
         const detail = response.data || {};
@@ -376,6 +434,8 @@ export default {
           summaryContent: detail.summaryContent || null,
         };
         this.pageScene = "edit";
+      }).catch(() => {
+        this.$modal.msgWarning("方案计划加载失败，请返回总览后重试");
       }).finally(() => {
         this.editLoading = false;
       });
@@ -461,6 +521,11 @@ export default {
     },
     // 场景返回总览并刷新列表
     handleSceneBack() {
+      if (this.isStandaloneSceneRoute()) {
+        // 关闭当前独立编写标签页并回到总览，保留其他并行编辑标签页。
+        this.$tab.closeOpenPage({ path: this.resolvePlanListPath() });
+        return;
+      }
       this.pageScene = "list";
       this.getList();
     },
@@ -471,6 +536,10 @@ export default {
       const request = isAdd ? addPlan(data) : updatePlan(data);
       request.then(() => {
         this.$modal.msgSuccess(isAdd ? "新增成功" : "修改成功");
+        // 独立新建/修改标签页需要通知已被缓存的方案总览刷新；页内编写由返回逻辑直接刷新。
+        if (this.isStandaloneSceneRoute()) {
+          sessionStorage.setItem(PLAN_EDIT_REFRESH_KEY, "1");
+        }
         this.handleSceneBack();
       }).catch(() => {
         // 保存失败时保留场景已填文字、选择与图片，可直接重试

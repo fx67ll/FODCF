@@ -13,7 +13,7 @@
           <p>{{ heroDescription }}</p>
         </div>
       </div>
-      <el-button type="text" class="dortmund-theme-text odds-edit-hero-back" icon="el-icon-back"
+      <el-button type="text" class="dortmund-theme-text dortmund-back-button odds-edit-hero-back" icon="el-icon-back"
         @click="handleBackToList">返回总览
       </el-button>
     </div>
@@ -58,7 +58,7 @@
 
     <div class="odds-edit-footer">
       <el-button type="success" class="dortmund-theme-confirm" :loading="submitting" @click="submitForm">保 存</el-button>
-      <el-button class="dortmund-theme-cancel" @click="handleBackToList">返回总览</el-button>
+      <el-button class="dortmund-theme-cancel dortmund-back-button" @click="handleBackToList">返回总览</el-button>
     </div>
 
     <dortmund-match-selector-modal :visible.sync="matchSelectorVisible"

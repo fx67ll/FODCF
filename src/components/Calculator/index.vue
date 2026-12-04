@@ -1,7 +1,8 @@
 <template>
   <!-- 通用数值计算器：不依赖业务接口，供表单中的金额、倍率等手工核算复用。 -->
-  <el-dialog :visible.sync="dialogVisible" title="数值计算器" width="424px" custom-class="shared-calculator-dialog"
-    append-to-body :close-on-click-modal="false" @opened="handleOpened" @closed="handleClosed">
+  <el-dialog :visible.sync="dialogVisible" title="数值计算器" width="424px" :style="`top: ${getDialogVerticalOffset(520)}`"
+    custom-class="shared-calculator-dialog" append-to-body :close-on-click-modal="false" @opened="handleOpened"
+    @closed="handleClosed">
     <div class="calculator-panel">
       <div class="calculator-display" :class="{ 'is-error': hasError }">
         <div class="calculator-expression">{{ expression || " " }}</div>
@@ -10,7 +11,7 @@
 
       <div class="calculator-hint">
         <i class="el-icon-info"></i>
-        <span>用于方案实际本金、实际回报和实际倍率的快速核算；计算结果不会自动写入表单。</span>
+        <span>{{ calculatorHint }}</span>
       </div>
 
       <div class="calculator-keypad">
@@ -22,10 +23,15 @@
       </div>
     </div>
 
-    <span slot="footer" class="calculator-footer">
+    <span slot="footer" class="calculator-footer" :class="{ 'is-rollback': rollbackPulse }">
       <span class="calculator-copy-tip">{{ copyTip }}</span>
       <el-button size="small" icon="el-icon-document-copy" class="calculator-copy-button" @click="handleCopy">
         快速复制
+      </el-button>
+      <el-button v-if="historyEnabled" size="small" icon="el-icon-refresh-left" class="calculator-rollback-button"
+        :disabled="!historyCount" :title="historyCount ? `回退上一步（Ctrl+Z），当前可回退 ${historyCount} 步` : '暂无可回退步骤'"
+        @click="rollbackHistory">
+        回退
       </el-button>
       <el-button size="small" type="success" class="dortmund-theme-confirm" @click="dialogVisible = false">
         关闭
@@ -35,12 +41,17 @@
 </template>
 
 <script>
+import { getDialogVerticalOffset } from "@/utils/fx67ll/utils";
+
 const OPERATOR_SYMBOLS = Object.freeze({
   add: "+",
   subtract: "−",
   multiply: "×",
   divide: "÷",
 });
+
+const HISTORY_STORAGE_VERSION = 1;
+const DEFAULT_HISTORY_LIMIT = 23;
 
 const KEYPAD = Object.freeze([
   { value: "clear", label: "C", ariaLabel: "清空", action: "clear", className: "is-function" },
@@ -73,6 +84,19 @@ export default {
       type: Boolean,
       default: false,
     },
+    // 方案编辑页按需开启；通用计算器默认保持无历史栏的轻量形态。
+    historyEnabled: {
+      type: Boolean,
+      default: false,
+    },
+    historyLimit: {
+      type: Number,
+      default: DEFAULT_HISTORY_LIMIT,
+    },
+    historyStorageKey: {
+      type: String,
+      default: "dortmund.plan.calculator.history",
+    },
   },
   data() {
     return {
@@ -83,8 +107,12 @@ export default {
       waitingForOperand: false,
       justEvaluated: false,
       hasError: false,
-      copyTip: "复制结果后可粘贴到实际字段",
+      copyTip: "复制结果后可粘贴",
       keypad: KEYPAD,
+      historyEntries: [],
+      rollbackCount: 0,
+      rollbackPulse: false,
+      historyFeedbackTimer: null,
     };
   },
   computed: {
@@ -96,11 +124,50 @@ export default {
         this.$emit("update:visible", value);
       },
     },
+    effectiveHistoryLimit() {
+      const limit = Number(this.historyLimit);
+      return Math.min(Math.max(Math.floor(Number.isFinite(limit) ? limit : DEFAULT_HISTORY_LIMIT), 1),
+        DEFAULT_HISTORY_LIMIT);
+    },
+    historyCount() {
+      return this.historyEntries.length;
+    },
+    calculatorHint() {
+      if (!this.historyEnabled) {
+        return "开始输入计算后，可以本地存储最多23步历史操作。";
+      }
+      return `已记录 ${this.historyCount} 步，已回退 ${this.rollbackCount} 步，最多可以本地缓存23步操作记录。`;
+    },
+  },
+  watch: {
+    historyEnabled(value) {
+      if (value) {
+        this.loadHistory();
+      } else {
+        this.historyEntries = [];
+        this.rollbackCount = 0;
+      }
+    },
+    historyStorageKey() {
+      if (this.historyEnabled) {
+        this.loadHistory();
+      }
+    },
+  },
+  created() {
+    if (this.historyEnabled) {
+      this.loadHistory();
+    }
   },
   beforeDestroy() {
     this.detachKeyboardListener();
+    clearTimeout(this.historyFeedbackTimer);
   },
   methods: {
+    // 代理工具函数
+    getDialogVerticalOffset(offset) {
+      return getDialogVerticalOffset(offset);
+    },
     handleOpened() {
       this.attachKeyboardListener();
     },
@@ -118,29 +185,37 @@ export default {
         return;
       }
       const key = event.key;
+      if ((event.ctrlKey || event.metaKey) && String(key).toLowerCase() === "z") {
+        if (this.historyEnabled) {
+          event.preventDefault();
+          this.rollbackHistory();
+        }
+        return;
+      }
       if (/^[0-9]$/.test(key)) {
         event.preventDefault();
-        this.inputDigit(key);
+        this.performUserAction(() => this.inputDigit(key));
         return;
       }
       if (key === ".") {
         event.preventDefault();
-        this.inputDecimal();
+        this.performUserAction(() => this.inputDecimal());
         return;
       }
       if (["+", "-", "*", "/"].includes(key)) {
         event.preventDefault();
-        this.chooseOperator({ "+": "add", "-": "subtract", "*": "multiply", "/": "divide" }[key]);
+        this.performUserAction(() => this.chooseOperator(
+          { "+": "add", "-": "subtract", "*": "multiply", "/": "divide" }[key]));
         return;
       }
       if (key === "Enter" || key === "=") {
         event.preventDefault();
-        this.calculateResult();
+        this.performUserAction(() => this.calculateResult());
         return;
       }
       if (key === "Backspace") {
         event.preventDefault();
-        this.backspace();
+        this.performUserAction(() => this.backspace());
         return;
       }
       if (key === "Escape") {
@@ -150,27 +225,158 @@ export default {
       }
       if (key === "Delete" || key.toLowerCase() === "c") {
         event.preventDefault();
-        this.clearAll();
+        this.performUserAction(() => this.clearAll());
       }
     },
     handleKeyClick(key) {
-      if (key.action === "digit") {
-        this.inputDigit(key.label);
-      } else if (key.action === "decimal") {
-        this.inputDecimal();
-      } else if (key.action === "operator") {
-        this.chooseOperator(key.operator);
-      } else if (key.action === "equals") {
-        this.calculateResult();
-      } else if (key.action === "clear") {
-        this.clearAll();
-      } else if (key.action === "backspace") {
-        this.backspace();
-      } else if (key.action === "percent") {
-        this.applyPercent();
-      } else if (key.action === "sign") {
-        this.toggleSign();
+      this.performUserAction(() => {
+        if (key.action === "digit") {
+          this.inputDigit(key.label);
+        } else if (key.action === "decimal") {
+          this.inputDecimal();
+        } else if (key.action === "operator") {
+          this.chooseOperator(key.operator);
+        } else if (key.action === "equals") {
+          this.calculateResult();
+        } else if (key.action === "clear") {
+          this.clearAll();
+        } else if (key.action === "backspace") {
+          this.backspace();
+        } else if (key.action === "percent") {
+          this.applyPercent();
+        } else if (key.action === "sign") {
+          this.toggleSign();
+        }
+      });
+    },
+    // 记录用户操作前的完整状态；无实际变化（例如重复输入小数点）不占用回退步数。
+    performUserAction(action) {
+      const before = this.historyEnabled ? this.createHistorySnapshot() : null;
+      action();
+      if (!before) {
+        return;
       }
+      const after = this.createHistorySnapshot();
+      if (this.isSameHistorySnapshot(before, after)) {
+        return;
+      }
+      // 回退计数只描述上一轮连续回退；用户产生新的有效输入后，下一轮回退从零重新计数。
+      this.rollbackCount = 0;
+      this.historyEntries.push(before);
+      if (this.historyEntries.length > this.effectiveHistoryLimit) {
+        this.historyEntries.splice(0, this.historyEntries.length - this.effectiveHistoryLimit);
+      }
+      this.persistHistory();
+    },
+    createHistorySnapshot() {
+      return {
+        display: this.display,
+        expression: this.expression,
+        accumulator: this.accumulator,
+        pendingOperator: this.pendingOperator,
+        waitingForOperand: this.waitingForOperand,
+        justEvaluated: this.justEvaluated,
+        hasError: this.hasError,
+      };
+    },
+    isSameHistorySnapshot(left, right) {
+      return left.display === right.display
+        && left.expression === right.expression
+        && left.accumulator === right.accumulator
+        && left.pendingOperator === right.pendingOperator
+        && left.waitingForOperand === right.waitingForOperand
+        && left.justEvaluated === right.justEvaluated
+        && left.hasError === right.hasError;
+    },
+    normalizeHistorySnapshot(snapshot) {
+      if (!snapshot || typeof snapshot !== "object" || typeof snapshot.display !== "string"
+        || snapshot.display.length > 128) {
+        return null;
+      }
+      const expression = typeof snapshot.expression === "string" && snapshot.expression.length <= 256
+        ? snapshot.expression : "";
+      const pendingOperator = Object.prototype.hasOwnProperty.call(OPERATOR_SYMBOLS, snapshot.pendingOperator)
+        ? snapshot.pendingOperator : null;
+      const accumulator = snapshot.accumulator === null ? null
+        : (Number.isFinite(Number(snapshot.accumulator)) ? Number(snapshot.accumulator) : null);
+      return {
+        display: snapshot.display,
+        expression,
+        accumulator,
+        pendingOperator,
+        waitingForOperand: Boolean(snapshot.waitingForOperand),
+        justEvaluated: Boolean(snapshot.justEvaluated),
+        hasError: Boolean(snapshot.hasError),
+      };
+    },
+    loadHistory() {
+      this.historyEntries = [];
+      this.rollbackCount = 0;
+      if (!this.historyEnabled || typeof window === "undefined" || !window.localStorage) {
+        return;
+      }
+      try {
+        const raw = window.localStorage.getItem(this.historyStorageKey);
+        if (!raw) {
+          return;
+        }
+        const payload = JSON.parse(raw);
+        const steps = Array.isArray(payload) ? payload : (payload && Array.isArray(payload.steps) ? payload.steps : []);
+        this.historyEntries = steps.map((snapshot) => this.normalizeHistorySnapshot(snapshot))
+          .filter(Boolean)
+          .slice(-this.effectiveHistoryLimit);
+        const rollbackCount = Number(payload && payload.rollbackCount);
+        this.rollbackCount = Number.isFinite(rollbackCount)
+          ? Math.max(0, Math.floor(rollbackCount)) : 0;
+      } catch (error) {
+        this.historyEntries = [];
+        this.rollbackCount = 0;
+      }
+    },
+    persistHistory() {
+      if (!this.historyEnabled || typeof window === "undefined" || !window.localStorage) {
+        return;
+      }
+      try {
+        window.localStorage.setItem(this.historyStorageKey, JSON.stringify({
+          version: HISTORY_STORAGE_VERSION,
+          steps: this.historyEntries,
+          rollbackCount: this.rollbackCount,
+        }));
+      } catch (error) {
+        // 本机缓存不可用时仅停用跨页面回退，不阻断计算器当前会话。
+      }
+    },
+    restoreHistorySnapshot(snapshot) {
+      this.display = snapshot.display;
+      this.expression = snapshot.expression;
+      this.accumulator = snapshot.accumulator;
+      this.pendingOperator = snapshot.pendingOperator;
+      this.waitingForOperand = snapshot.waitingForOperand;
+      this.justEvaluated = snapshot.justEvaluated;
+      this.hasError = snapshot.hasError;
+    },
+    rollbackHistory() {
+      if (!this.historyEnabled || !this.historyEntries.length) {
+        return;
+      }
+      const target = this.historyEntries[this.historyEntries.length - 1];
+      this.historyEntries = this.historyEntries.slice(0, -1);
+      this.rollbackCount += 1;
+      this.restoreHistorySnapshot(target);
+      this.persistHistory();
+      this.flashHistoryRollback();
+    },
+    flashHistoryRollback() {
+      clearTimeout(this.historyFeedbackTimer);
+      this.rollbackPulse = false;
+      this.$nextTick(() => {
+        this.rollbackPulse = true;
+        this.historyFeedbackTimer = setTimeout(() => {
+          this.rollbackPulse = false;
+          this.historyFeedbackTimer = null;
+        }, 620);
+      });
     },
     inputDigit(digit) {
       if (this.hasError) {
@@ -536,6 +742,12 @@ export default {
   align-items: center;
   gap: 8px;
   width: 100%;
+  min-width: 0;
+  border-radius: 8px;
+
+  &.is-rollback {
+    animation: calculatorFooterFlash 0.62s ease;
+  }
 }
 
 .calculator-copy-tip {
@@ -554,6 +766,36 @@ export default {
   margin-left: 0;
 }
 
+.calculator-rollback-button.el-button {
+  color: #2f7c55;
+  background: #f4fbf7;
+  border-color: #c9e6d6;
+  border-radius: 8px;
+  font-weight: 600;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease,
+    box-shadow 0.2s ease;
+
+  &:hover,
+  &:focus {
+    color: #1d6b43;
+    background: #e9f8f0;
+    border-color: #8fd1ac;
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(46, 204, 113, 0.42);
+    outline-offset: 1px;
+  }
+
+  &.is-disabled,
+  &.is-disabled:hover,
+  &.is-disabled:focus {
+    color: #a6b1ab;
+    background: #f7f9f8;
+    border-color: #e2e9e5;
+  }
+}
+
 @media screen and (max-width: 520px) {
   .calculator-key {
     min-height: 42px;
@@ -566,11 +808,26 @@ export default {
   .calculator-footer {
     justify-content: flex-end;
   }
+
+}
+
+@keyframes calculatorFooterFlash {
+  0% {
+    background: rgba(46, 204, 113, 0.14);
+  }
+
+  100% {
+    background: linear-gradient(135deg, rgba(247, 251, 249, 0.96), rgba(239, 249, 243, 0.88));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .calculator-key {
     transition: none;
+  }
+
+  .calculator-footer.is-rollback {
+    animation: none;
   }
 }
 </style>

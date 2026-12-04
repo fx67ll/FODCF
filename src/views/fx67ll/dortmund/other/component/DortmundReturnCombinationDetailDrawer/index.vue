@@ -12,8 +12,9 @@
     <dortmund-actual-metrics-editor :combination="detail" :locked="Boolean(detail.planLinked)"
       @saved="handleActualMetricsSaved" />
 
-    <dortmund-detail-card v-if="hasImageQueryPermission" title="组合图片" icon="el-icon-picture-outline" tone="amber">
-      <return-image-upload :combination-id="detail.combinationId || null" :images="detail.images || []"
+    <dortmund-detail-card v-if="hasImageQueryPermission" title="组合图片" icon="el-icon-picture-outline" tone="amber"
+      icon-variant="voucher">
+      <dortmund-return-image-upload :combination-id="detail.combinationId || null" :images="detail.images || []"
         :adopted-flag="detail.adoptedFlag || ''" :can-upload="hasImageUploadPermission"
         @changed="refreshDetail(false)" />
     </dortmund-detail-card>
@@ -54,13 +55,13 @@ import DortmundOddsStatisticsPanel
   from "@/views/fx67ll/dortmund/other/component/DortmundOddsStatisticsPanel/index";
 import ReturnManualResult from "@/views/fx67ll/dortmund/return/components/ReturnManualResult/index";
 import ReturnAnalysisResult from "@/views/fx67ll/dortmund/return/components/ReturnAnalysisResult/index";
-import ReturnImageUpload from "@/views/fx67ll/dortmund/return/components/ReturnImageUpload/index";
+import DortmundReturnImageUpload from "@/views/fx67ll/dortmund/other/component/DortmundReturnImageUpload/index";
 
 export default {
   name: "DortmundReturnCombinationDetailDrawer",
   components: {
     DortmundDetailDrawer, DortmundDetailCard, ReturnManualResult, ReturnAnalysisResult,
-    ReturnImageUpload, DortmundActualMetricsEditor, DortmundOddsStatisticsPanel
+    DortmundReturnImageUpload, DortmundActualMetricsEditor, DortmundOddsStatisticsPanel
   },
   props: {
     visible: { type: Boolean, default: false },

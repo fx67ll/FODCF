@@ -10,8 +10,8 @@
                 @keyup.enter.native="handleQuery" />
             </el-form-item>
             <el-form-item label="所属比赛" prop="matchCode">
-              <el-input :value="formatSelectedMatch(selectedMatch)" readonly placeholder="请选择所属比赛"
-                @click.native="matchSelectorVisible = true" />
+              <el-input :value="formatSelectedMatch(selectedMatch)" class="dortmund-clickable-input" readonly
+                placeholder="请选择所属比赛" @click.native="matchSelectorVisible = true" />
             </el-form-item>
             <el-form-item label="来源时间" prop="sourceTime" v-if="isMoreQuery">
               <el-date-picker v-model="daterangeSourceTime" style="width: 360px" type="datetimerange"

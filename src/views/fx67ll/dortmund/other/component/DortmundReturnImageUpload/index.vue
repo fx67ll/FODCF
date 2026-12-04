@@ -1,7 +1,10 @@
 <template>
   <div v-loading="busy" class="return-image-manager">
     <div class="image-manager-head">
-      <span class="image-manager-count">已上传 {{ imageCount }}/{{ limit }}</span>
+      <span class="image-manager-count">
+        <i v-if="titleIcon" :class="titleIcon"></i>
+        {{ title ? `${title} ${imageCount}/${limit}` : `已上传 ${imageCount}/${limit}` }}
+      </span>
       <span v-if="!isAdopted" class="image-manager-state">
         <i class="el-icon-info"></i>采用后可上传
       </span>
@@ -15,8 +18,8 @@
         <el-image class="image-thumb" :src="resolveUrl(image.objectKey)" fit="cover" :preview-src-list="previewUrls">
           <div slot="error" class="image-error"><i class="el-icon-picture-outline"></i></div>
         </el-image>
-        <div class="image-caption" :title="image.originalName || image.objectKey">
-          {{ image.originalName || "组合图片" }}
+        <div v-if="showCaption" class="image-caption" :title="image.originalName || image.objectKey">
+          {{ image.originalName || entityLabel }}
         </div>
         <button v-if="canDelete" type="button" class="image-delete" title="删除图片"
           :disabled="deletingId === image.imageId" @click.stop="handleDelete(image)">
@@ -24,7 +27,7 @@
         </button>
       </div>
 
-      <el-upload v-if="canAdd" key="uploader" class="image-uploader" :action="uploadAction" :headers="headers"
+      <el-upload v-if="canAdd" key="uploader" class="image-uploader" :action="resolvedUploadAction" :headers="headers"
         :show-file-list="false" :multiple="true" :before-upload="handleBeforeUpload" :on-success="handleUploadSuccess"
         :on-error="handleUploadError">
         <div class="image-upload-tile">
@@ -52,7 +55,7 @@ import { removeReturnImage } from "@/api/fx67ll/dortmund/returnCombination";
 import { DORTMUND_IMAGE_LIMITS } from "@/views/fx67ll/dortmund/other/config/moduleConfig";
 
 export default {
-  name: "ReturnImageManager",
+  name: "DortmundReturnImageUpload",
   props: {
     combinationId: {
       type: Number,
@@ -69,6 +72,42 @@ export default {
     canUpload: {
       type: Boolean,
       default: false,
+    },
+    deleteEnabled: {
+      type: Boolean,
+      default: true,
+    },
+    uploadAction: {
+      type: [String, Function],
+      default: null,
+    },
+    deleteHandler: {
+      type: Function,
+      default: null,
+    },
+    title: {
+      type: String,
+      default: "",
+    },
+    titleIcon: {
+      type: String,
+      default: "",
+    },
+    entityLabel: {
+      type: String,
+      default: "组合图片",
+    },
+    emptyHintText: {
+      type: String,
+      default: "",
+    },
+    tipTextOverride: {
+      type: String,
+      default: "",
+    },
+    showCaption: {
+      type: Boolean,
+      default: true,
     },
     limit: {
       type: Number,
@@ -93,20 +132,30 @@ export default {
       return this.visibleImages.length;
     },
     isAdopted() {
-      return this.adoptedFlag === "Y";
+      // 通用上传动作或自定义删除处理器由调用方完全授权，不再要求“已采用”状态。
+      return this.uploadAction || this.deleteHandler ? true : this.adoptedFlag === "Y";
     },
     canAdd() {
-      return Boolean(this.combinationId && this.canUpload && this.isAdopted
+      return Boolean(this.resolvedUploadAction && this.canUpload && this.isAdopted
         && this.imageCount + this.uploadingCount < this.limit);
     },
     canDelete() {
-      return Boolean(this.combinationId && this.canUpload && this.isAdopted);
+      return Boolean((this.deleteHandler || this.combinationId) && this.deleteEnabled
+        && this.canUpload && this.isAdopted);
     },
     busy() {
       return this.uploadingCount > 0 || this.deletingId !== null;
     },
-    uploadAction() {
-      return process.env.VUE_APP_BASE_API + "/dortmund/return/" + this.combinationId + "/image";
+    resolvedUploadAction() {
+      if (typeof this.uploadAction === "function") {
+        return this.uploadAction();
+      }
+      if (this.uploadAction) {
+        return this.uploadAction;
+      }
+      return this.combinationId
+        ? process.env.VUE_APP_BASE_API + "/dortmund/return/" + this.combinationId + "/image"
+        : "";
     },
     headers() {
       return { Authorization: "Bearer " + getToken() };
@@ -115,11 +164,13 @@ export default {
       return this.visibleImages.map((image) => this.resolveUrl(image.objectKey));
     },
     emptyHint() {
+      if (this.emptyHintText) return this.emptyHintText;
       if (!this.isAdopted) return "采用该组合后可上传图片";
       if (!this.canUpload) return "当前账号没有组合图片维护权限";
       return "暂无组合图片";
     },
     tipText() {
+      if (this.tipTextOverride) return this.tipTextOverride;
       if (!this.isAdopted) return "图片归属当前已采用组合，请先完成采用。";
       return `每条组合最多${this.limit}张，仅支持 JPG、JPEG、PNG、GIF、BMP，单张不超过 ${this.fileSize}MB；删除失败会进入后台回收重试。`;
     },
@@ -144,22 +195,27 @@ export default {
         return false;
       }
       this.uploadingCount += 1;
+      this.$emit("upload-start");
       return true;
     },
     handleUploadSuccess(response, file, fileList) {
       this.uploadingCount = Math.max(this.uploadingCount - 1, 0);
       if (response && response.code === 200) {
-        this.$modal.msgSuccess("组合图片已上传");
+        this.$modal.msgSuccess(`${this.entityLabel}已上传`);
+        this.$emit("uploaded", { response, file, fileList });
         this.$emit("changed");
+        this.$emit("upload-settled");
         return;
       }
-      this.$modal.msgError((response && response.msg) || "上传组合图片失败");
+      this.$modal.msgError((response && response.msg) || `上传${this.entityLabel}失败`);
       this.handleUploadedFileFailed(fileList);
+      this.$emit("upload-settled");
     },
     handleUploadError(error, file, fileList) {
       this.uploadingCount = Math.max(this.uploadingCount - 1, 0);
-      this.$modal.msgError((error && error.message) || "上传组合图片失败，请重试");
+      this.$modal.msgError((error && error.message) || `上传${this.entityLabel}失败，请重试`);
       this.handleUploadedFileFailed(fileList);
+      this.$emit("upload-settled");
     },
     handleUploadedFileFailed(fileList) {
       if (Array.isArray(fileList)) {
@@ -168,11 +224,14 @@ export default {
     },
     handleDelete(image) {
       if (!this.canDelete || !image) return;
-      this.$modal.confirm(`确认删除图片「${image.originalName || "组合图片"}」？`).then(() => {
+      this.$modal.confirm(`确认删除图片「${image.originalName || this.entityLabel}」？`).then(() => {
         this.deletingId = image.imageId;
-        return removeReturnImage(this.combinationId, image.imageId);
+        return this.deleteHandler
+          ? this.deleteHandler(image)
+          : removeReturnImage(this.combinationId, image.imageId);
       }).then(() => {
-        this.$modal.msgSuccess("组合图片已删除");
+        this.$modal.msgSuccess(`${this.entityLabel}已删除`);
+        this.$emit("removed", image);
         this.$emit("changed");
       }).catch(() => {
       }).finally(() => {
@@ -197,9 +256,16 @@ export default {
 }
 
 .image-manager-count {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
   font-size: 12px;
   font-weight: 600;
   color: #4f655b;
+}
+
+.image-manager-count i {
+  color: #2ecc71;
 }
 
 .image-manager-state {
