@@ -114,7 +114,8 @@
           </el-table-column>
           <el-table-column label="球队主场" align="center" prop="teamVenue" min-width="150" :show-overflow-tooltip="true" />
           <el-table-column label="地区/联赛" align="center" prop="teamCountry" min-width="130" show-overflow-tooltip />
-          <el-table-column label="球队标签" align="center" prop="teamTag" min-width="190">
+          <el-table-column label="球队标签" align="left" prop="teamTag" min-width="190"
+            class-name="dortmund-long-text-cell">
             <template slot-scope="scope">
               <div v-if="scope.row.teamTag && scope.row.teamTag.length" class="team-list-tag-cell">
                 <el-tag v-for="tag in scope.row.teamTag" :key="tag" size="mini" effect="plain" :type="getTagType(tag)">
@@ -132,8 +133,8 @@
           </el-table-column>
           <el-table-column label="球队排序" align="center" prop="teamSort" width="96" sortable
             :sort-orders="['descending', 'ascending']" />
-          <el-table-column label="球队备注" align="center" prop="teamRemark" min-width="200"
-            :show-overflow-tooltip="true" />
+          <el-table-column label="球队备注" align="left" prop="teamRemark" min-width="200" :show-overflow-tooltip="true"
+            class-name="dortmund-long-text-cell" />
           <el-table-column label="记录创建者" align="center" prop="createBy" min-width="100" show-overflow-tooltip>
             <template slot-scope="scope">{{ formatAuditActor(scope.row.createBy) }}</template>
           </el-table-column>

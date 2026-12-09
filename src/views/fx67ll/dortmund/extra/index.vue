@@ -128,7 +128,8 @@
             <span>{{ formatMoneyDisplay(scope.row.targetMoney) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="外快备注" align="center" prop="extraRemark" min-width="200" :show-overflow-tooltip="true" />
+        <el-table-column label="外快备注" align="left" prop="extraRemark" min-width="200" :show-overflow-tooltip="true"
+          class-name="dortmund-long-text-cell" />
         <el-table-column label="关联方案计划" align="center" prop="planCount" width="120">
           <template slot-scope="scope">
             <el-tag v-if="scope.row.planCount > 0" size="small" effect="plain" type="success"
@@ -189,7 +190,8 @@
       <dortmund-detail-card title="关联方案计划" icon="el-icon-collection-tag" tone="green"
         :subtitle="`当前用户可见 ${(detailData.plans || []).length} 条`">
         <el-table :data="detailData.plans || []" size="small" empty-text="暂无有权查看的关联方案计划">
-          <el-table-column label="方案计划" prop="planContent" min-width="220" show-overflow-tooltip />
+          <el-table-column label="方案计划" prop="planContent" min-width="220" show-overflow-tooltip
+            class-name="dortmund-long-text-cell" align="left" />
           <el-table-column label="预计本金" align="center" width="100">
             <template slot-scope="scope">{{ formatMoneyDisplay(planExpectedPrincipal(scope.row)) }}</template>
           </el-table-column>

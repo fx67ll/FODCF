@@ -9,16 +9,18 @@
       </el-table-column>
       <el-table-column label="主队" align="center" prop="homeTeamName" min-width="150" show-overflow-tooltip>
         <template slot-scope="scope">
-          <span class="linked-team-name home is-clickable" role="button" tabindex="0"
-            @click.stop="openTeamDetail(scope.row, 'home')" @keyup.enter.stop="openTeamDetail(scope.row, 'home')">
+          <span class="linked-team-name home is-clickable" :class="teamLeagueClass(scope.row, 'home')" role="button"
+            tabindex="0" @click.stop="openTeamDetail(scope.row, 'home')"
+            @keyup.enter.stop="openTeamDetail(scope.row, 'home')">
             {{ scope.row.homeTeamName || '-' }}
           </span>
         </template>
       </el-table-column>
       <el-table-column label="客队" align="center" prop="awayTeamName" min-width="150" show-overflow-tooltip>
         <template slot-scope="scope">
-          <span class="linked-team-name away is-clickable" role="button" tabindex="0"
-            @click.stop="openTeamDetail(scope.row, 'away')" @keyup.enter.stop="openTeamDetail(scope.row, 'away')">
+          <span class="linked-team-name away is-clickable" :class="teamLeagueClass(scope.row, 'away')" role="button"
+            tabindex="0" @click.stop="openTeamDetail(scope.row, 'away')"
+            @keyup.enter.stop="openTeamDetail(scope.row, 'away')">
             {{ scope.row.awayTeamName || '-' }}
           </span>
         </template>
@@ -55,7 +57,10 @@
 </template>
 
 <script>
-import { DORTMUND_DRAWER_LAYOUT } from "@/views/fx67ll/dortmund/other/config/moduleConfig";
+import {
+  DORTMUND_DRAWER_LAYOUT,
+  resolveDortmundLeagueTheme,
+} from "@/views/fx67ll/dortmund/other/config/moduleConfig";
 import DortmundActionButton from "@/views/fx67ll/dortmund/other/component/DortmundActionButton/index";
 import DortmundOddsResultTags from "@/views/fx67ll/dortmund/other/component/DortmundOddsResultTags/index";
 import DortmundMatchDetailDrawer from "@/views/fx67ll/dortmund/other/component/DortmundMatchDetailDrawer/index";
@@ -168,6 +173,12 @@ export default {
       this.selectedTeamId = teamId;
       this.teamDetailVisible = true;
     },
+    // 主客队按球队“地区/联赛”复用比赛记录页主题；缺少该字段时仍保留主客队基础配色。
+    teamLeagueClass(row, side) {
+      const prefix = side === "away" ? "away" : "home";
+      const league = resolveDortmundLeagueTheme(row && row[`${prefix}TeamCountry`]);
+      return league ? `league-${league}` : "";
+    },
   },
 };
 </script>
@@ -218,10 +229,10 @@ export default {
   }
 }
 
-/* 关联比赛列表沿用比赛记录页的主客队胶囊与无位移点击反馈。 */
+/* 关联比赛列表沿用比赛记录页的主客队胶囊、联赛配色与悬停反馈。 */
 .linked-team-name {
   display: inline-block;
-  max-width: 150px;
+  max-width: 170px;
   padding: 2px 10px;
   overflow: hidden;
   font-size: 12px;
@@ -240,19 +251,156 @@ export default {
   }
 
   &.is-clickable {
+    position: relative;
+    isolation: isolate;
     cursor: pointer;
-    transition: color .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease;
+    transition:
+      color .2s ease,
+      background-color .2s ease,
+      border-color .2s ease,
+      box-shadow .28s cubic-bezier(.22, .61, .36, 1),
+      filter .2s ease,
+      transform .12s ease;
+  }
+
+  &.is-clickable::after {
+    position: absolute;
+    bottom: 3px;
+    left: 50%;
+    width: calc(100% - 20px);
+    height: 2px;
+    content: "";
+    pointer-events: none;
+    background: currentColor;
+    border-radius: 999px;
+    opacity: 0;
+    transform: translateX(-50%) scaleX(.2);
+    transform-origin: center;
+    transition: opacity .2s ease, transform .28s cubic-bezier(.22, .61, .36, 1);
   }
 
   &.is-clickable:hover,
   &.is-clickable:focus-visible {
     z-index: 1;
     outline: none;
-    box-shadow: 0 0 0 2px rgba(39, 173, 96, .14), 0 3px 8px rgba(39, 173, 96, .12);
+    box-shadow:
+      0 0 0 2px rgba(255, 255, 255, .92),
+      0 0 0 4px rgba(39, 173, 96, .14),
+      0 7px 18px rgba(39, 173, 96, .18);
+    filter: saturate(1.14) brightness(1.03);
+  }
+
+  &.is-clickable:hover::after,
+  &.is-clickable:focus-visible::after {
+    opacity: .72;
+    transform: translateX(-50%) scaleX(1);
   }
 
   &.is-clickable:active {
-    box-shadow: 0 0 0 2px rgba(39, 173, 96, .2);
+    box-shadow: 0 0 0 2px rgba(39, 173, 96, .2), 0 2px 6px rgba(39, 173, 96, .12);
+    filter: saturate(1.08) brightness(.98);
+    transform: scale(.97);
+    transition-duration: .08s;
+  }
+}
+
+.linked-team-name.home.league-bundesliga {
+  color: #2f7d5a;
+  background: #e9f8ef;
+  border: 1px solid #cfeedd;
+}
+
+.linked-team-name.away.league-bundesliga {
+  color: #5d8f78;
+  background: #f5fbf7;
+  border: 1px dashed #dbece3;
+}
+
+.linked-team-name.home.league-premier-league {
+  color: #346fa8;
+  background: #eaf4ff;
+  border: 1px solid #cfe4fa;
+}
+
+.linked-team-name.away.league-premier-league {
+  color: #6389b0;
+  background: #f5f9ff;
+  border: 1px dashed #dce8f6;
+}
+
+.linked-team-name.home.league-la-liga {
+  color: #a96535;
+  background: #fff3e8;
+  border: 1px solid #f4d9bf;
+}
+
+.linked-team-name.away.league-la-liga {
+  color: #b98862;
+  background: #fff9f4;
+  border: 1px dashed #f0e2d5;
+}
+
+.linked-team-name.home.league-serie-a {
+  color: #6e56a5;
+  background: #f3efff;
+  border: 1px solid #ded3fa;
+}
+
+.linked-team-name.away.league-serie-a {
+  color: #9180b8;
+  background: #faf8ff;
+  border: 1px dashed #e7e0f5;
+}
+
+.linked-team-name.home.league-ligue-1 {
+  color: #ad5876;
+  background: #fff0f5;
+  border: 1px solid #f4d3df;
+}
+
+.linked-team-name.away.league-ligue-1 {
+  color: #c5869b;
+  background: #fff8fa;
+  border: 1px dashed #f1e0e6;
+}
+
+.linked-team-name.home.league-j1 {
+  color: #2c8584;
+  background: #e9f9f8;
+  border: 1px solid #ccebea;
+}
+
+.linked-team-name.away.league-j1 {
+  color: #689f9e;
+  background: #f4fcfc;
+  border: 1px dashed #dcefee;
+}
+
+.linked-team-name.home.league-j2 {
+  color: #927534;
+  background: #fbf7e8;
+  border: 1px solid #ecdfb9;
+}
+
+.linked-team-name.away.league-j2 {
+  color: #ab9665;
+  background: #fdfbf4;
+  border: 1px dashed #eee5d2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .linked-team-name.is-clickable,
+  .linked-team-name.is-clickable::after {
+    transition: none;
+  }
+
+  .linked-team-name.is-clickable:hover,
+  .linked-team-name.is-clickable:focus-visible,
+  .linked-team-name.is-clickable:active {
+    box-shadow: none;
+    filter: none;
+    transform: none;
   }
 }
 </style>

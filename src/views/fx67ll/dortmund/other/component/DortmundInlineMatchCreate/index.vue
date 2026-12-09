@@ -104,7 +104,7 @@
             <dortmund-form-label label="比赛备注" tip="选填；最多1023个字符" />
           </template>
           <el-input v-model="form.matchRemark" :maxlength="limits.matchRemark" show-word-limit :disabled="disabled"
-            placeholder="请输入比赛备注（可空）" />
+            clearable placeholder="请输入比赛备注（可空）" />
         </el-form-item>
       </el-col>
     </el-row>

@@ -1,14 +1,14 @@
 <template>
   <!-- 核心数据总览（真实接口统计，无权限或异常时显示占位符；卡片配置由父页面传入） -->
-  <div class="overview-stats">
-    <div class="stat-card" v-for="(item, index) in cards" :key="item.key"
+  <div class="overview-stats" :class="{ 'is-dark-theme': dark }">
+    <div class="stat-card" :class="'is-' + item.key" v-for="(item, index) in cards" :key="item.key"
       :style="{ animationDelay: index * 0.06 + 's' }" @click="$emit('jump', item.componentPath)">
       <div class="stat-card-icon">
         <i :class="item.icon"></i>
       </div>
       <div class="stat-card-info">
         <div class="stat-card-value">{{ formatStatValue(item.key) }}</div>
-        <div class="stat-card-label">{{ item.label }}</div>
+        <div class="stat-card-label" :title="item.label">{{ item.label }}</div>
         <div class="stat-card-sub" :title="formatStatSubText(item)">{{ formatStatSub(item) }}</div>
       </div>
       <i class="el-icon-arrow-right stat-card-go"></i>
@@ -18,7 +18,6 @@
 
 <script>
 import {
-  DORTMUND_DISPLAY_COUNTS,
   DORTMUND_PAGINATION,
   DORTMUND_TIMINGS,
 } from "@/views/fx67ll/dortmund/other/config/moduleConfig";
@@ -30,6 +29,11 @@ export default {
     cards: {
       type: Array,
       default: () => [],
+    },
+    // 总览页深色主题开关；子组件不自行读取存储，始终保持单一主题来源。
+    dark: {
+      type: Boolean,
+      default: true,
     },
   },
   data() {
@@ -107,11 +111,9 @@ export default {
       const awayText = row.awayTeamName || "客队";
       return `${homeText} vs ${awayText}`;
     },
-    // 方案摘要文案：内容过长时截断展示
+    // 方案摘要文案：保留完整文本，超长部分由卡片样式省略并通过悬浮提示查看
     formatPlanBrief(row) {
-      const content = row.planContent || "-";
-      const limit = DORTMUND_DISPLAY_COUNTS.planBriefLength;
-      return content.length > limit ? content.slice(0, limit) + "…" : content;
+      return row.planContent || "-";
     },
     // 带符号金额文案：正数带加号，非法值返回占位符
     formatSignedMoney(value) {
@@ -143,15 +145,24 @@ export default {
 /* ===== 核心数据总览 ===== */
 .overview-stats {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 14px;
+  min-width: 0;
   margin-top: 16px;
 }
 
 .stat-card {
+  --stat-accent: #2ecc71;
+  --stat-accent-dark: #27ad60;
+  --stat-soft: #e7f8ee;
+
+  position: relative;
   display: flex;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
   padding: 16px;
+  overflow: hidden;
   background: #fff;
   border: 1px solid var(--ov-border);
   border-radius: 14px;
@@ -160,19 +171,66 @@ export default {
   transition: transform 0.25s ease, box-shadow 0.25s ease;
   animation: overviewFadeUp 0.35s ease both;
 
+  &::before {
+    position: absolute;
+    top: 0;
+    right: 18px;
+    left: 18px;
+    height: 2px;
+    content: "";
+    background: linear-gradient(90deg, transparent, var(--stat-accent), transparent);
+    opacity: 0.7;
+  }
+
   &:hover {
     transform: translateY(-3px);
     box-shadow: var(--ov-shadow-hover);
 
     .stat-card-go {
       transform: translateX(3px);
-      color: var(--ov-primary);
+      color: var(--stat-accent);
     }
 
     .stat-card-icon {
       transform: scale(1.06);
     }
   }
+}
+
+.stat-card.is-season {
+  --stat-accent: #e0a03c;
+  --stat-accent-dark: #b77c20;
+  --stat-soft: #fff4e2;
+}
+
+.stat-card.is-team {
+  --stat-accent: #1fa99b;
+  --stat-accent-dark: #13877c;
+  --stat-soft: #e5f9f5;
+}
+
+.stat-card.is-match {
+  --stat-accent: #4f8fdf;
+  --stat-accent-dark: #3472c0;
+  --stat-soft: #eaf2ff;
+}
+
+.stat-card.is-plan {
+  --stat-accent: #756be2;
+  --stat-accent-dark: #5d52ca;
+  --stat-soft: #eeebff;
+}
+
+.stat-card.is-info {
+  --stat-accent: #2ecc71;
+  --stat-accent-dark: #27ad60;
+  --stat-soft: #e7f8ee;
+}
+
+.stat-card.is-extra {
+  --stat-accent: #e4765d;
+  --stat-accent-dark: #c75c45;
+  --stat-soft: #ffece7;
 }
 
 .stat-card-icon {
@@ -184,8 +242,8 @@ export default {
   height: 40px;
   margin-right: 12px;
   font-size: 20px;
-  color: var(--ov-primary);
-  background: var(--ov-primary-soft);
+  color: var(--stat-accent);
+  background: var(--stat-soft);
   border-radius: 10px;
   transition: transform 0.25s ease;
 }
@@ -196,16 +254,22 @@ export default {
 }
 
 .stat-card-value {
+  overflow: hidden;
   font-size: 20px;
   font-weight: 700;
   line-height: 1.2;
   color: var(--ov-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .stat-card-label {
   margin-top: 2px;
+  overflow: hidden;
   font-size: 12px;
   color: var(--ov-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .stat-card-sub {
@@ -224,6 +288,85 @@ export default {
   transition: transform 0.25s ease, color 0.25s ease;
 }
 
+.overview-stats.is-dark-theme {
+  .stat-card {
+    background:
+      radial-gradient(circle at 100% 0, var(--stat-soft), transparent 42%),
+      rgba(16, 29, 24, 0.94);
+    border-color: var(--ov-border);
+    box-shadow: var(--ov-shadow);
+  }
+
+  .stat-card:hover {
+    border-color: var(--stat-accent);
+    box-shadow: var(--ov-shadow-hover);
+  }
+
+  .stat-card-value {
+    color: var(--ov-ink);
+  }
+
+  .stat-card-label {
+    color: var(--ov-muted);
+  }
+
+  .stat-card-sub {
+    color: #82998d;
+  }
+
+  .stat-card-go {
+    color: #789184;
+  }
+
+  .stat-card.is-season {
+    --stat-soft: rgba(224, 160, 60, 0.11);
+  }
+
+  .stat-card.is-team {
+    --stat-soft: rgba(63, 210, 192, 0.1);
+  }
+
+  .stat-card.is-match {
+    --stat-soft: rgba(79, 143, 223, 0.11);
+  }
+
+  .stat-card.is-plan {
+    --stat-soft: rgba(140, 150, 255, 0.12);
+  }
+
+  .stat-card.is-info {
+    --stat-soft: rgba(75, 221, 139, 0.1);
+  }
+
+  .stat-card.is-extra {
+    --stat-soft: rgba(255, 139, 119, 0.11);
+  }
+
+  .stat-card.is-season .stat-card-icon {
+    background: rgba(224, 160, 60, 0.15);
+  }
+
+  .stat-card.is-team .stat-card-icon {
+    background: rgba(63, 210, 192, 0.14);
+  }
+
+  .stat-card.is-match .stat-card-icon {
+    background: rgba(79, 143, 223, 0.16);
+  }
+
+  .stat-card.is-plan .stat-card-icon {
+    background: rgba(140, 150, 255, 0.16);
+  }
+
+  .stat-card.is-info .stat-card-icon {
+    background: rgba(75, 221, 139, 0.14);
+  }
+
+  .stat-card.is-extra .stat-card-icon {
+    background: rgba(255, 139, 119, 0.15);
+  }
+}
+
 /* 卡片入场动画 */
 @keyframes overviewFadeUp {
   from {
@@ -240,13 +383,13 @@ export default {
 /* ===== 响应式：窄屏降列 ===== */
 @media screen and (max-width: 1400px) {
   .overview-stats {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 @media screen and (max-width: 640px) {
   .overview-stats {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

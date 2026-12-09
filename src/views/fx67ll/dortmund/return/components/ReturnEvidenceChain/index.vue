@@ -13,11 +13,11 @@
         共 {{ factors.length }} 个已校验因子；权重影响仅用于解释，不参与任何金额计算。
       </div>
       <el-table :data="factors" size="small" border empty-text="暂无证据因子" class="evidence-table">
-        <el-table-column label="因子编码" prop="factorCode" width="130" show-overflow-tooltip />
-        <el-table-column label="比赛" width="160" show-overflow-tooltip>
+        <el-table-column label="因子编码" prop="factorCode" width="130" show-overflow-tooltip align="center" />
+        <el-table-column label="比赛" width="160" show-overflow-tooltip class-name="dortmund-long-text-cell" align="left">
           <template slot-scope="scope">{{ matchLabel(scope.row.matchId) }}</template>
         </el-table-column>
-        <el-table-column label="因子类型" prop="factorType" width="120" show-overflow-tooltip />
+        <el-table-column label="因子类型" prop="factorType" width="120" show-overflow-tooltip align="center" />
         <el-table-column label="来源类型" width="124" align="center">
           <template slot-scope="scope">
             <el-tag :type="sourceTagType(scope.row.sourceType)" size="mini">
@@ -25,9 +25,9 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="来源引用" prop="sourceRef" width="140" show-overflow-tooltip />
-        <el-table-column label="观察" prop="observation" min-width="220" show-overflow-tooltip />
-        <el-table-column label="影响" prop="impact" min-width="150" show-overflow-tooltip />
+        <el-table-column label="来源引用" prop="sourceRef" width="140" show-overflow-tooltip class-name="dortmund-long-text-cell" align="left" />
+        <el-table-column label="观察" prop="observation" min-width="220" show-overflow-tooltip class-name="dortmund-long-text-cell" align="left" />
+        <el-table-column label="影响" prop="impact" min-width="150" show-overflow-tooltip class-name="dortmund-long-text-cell" align="left" />
         <el-table-column label="权重影响" width="100" align="center">
           <template slot-scope="scope">
             <span :class="impactClass(scope.row.weightImpact)">{{ formatWeightImpact(scope.row.weightImpact) }}</span>
@@ -48,7 +48,7 @@
               formatQuality(scope.row.freshnessClass) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="冲突组" width="120" show-overflow-tooltip>
+        <el-table-column label="冲突组" width="120" show-overflow-tooltip class-name="dortmund-long-text-cell" align="left">
           <template slot-scope="scope">{{ formatConflictGroup(scope.row.conflictGroup) }}</template>
         </el-table-column>
       </el-table>

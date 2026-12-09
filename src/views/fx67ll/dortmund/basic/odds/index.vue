@@ -10,8 +10,12 @@
                 @keyup.enter.native="handleQuery" />
             </el-form-item>
             <el-form-item label="所属比赛" prop="matchCode">
-              <el-input :value="formatSelectedMatch(selectedMatch)" class="dortmund-clickable-input" readonly
-                placeholder="请选择所属比赛" @click.native="matchSelectorVisible = true" />
+              <el-tooltip :disabled="!selectedMatch" :content="formatSelectedMatch(selectedMatch)" placement="top"
+                popper-class="dortmund-theme-popper">
+                <el-input :value="formatSelectedMatch(selectedMatch)" class="dortmund-clickable-input" readonly
+                  clearable placeholder="请选择所属比赛" @click.native="openMatchSelector($event)"
+                  @clear="clearSelectedMatch" />
+              </el-tooltip>
             </el-form-item>
             <el-form-item label="来源时间" prop="sourceTime" v-if="isMoreQuery">
               <el-date-picker v-model="daterangeSourceTime" style="width: 360px" type="datetimerange"
@@ -60,7 +64,8 @@
 
         <div class="dl-list-card odds-list-card">
           <el-table v-loading="loading" :data="oddsList" row-key="oddsId">
-            <el-table-column label="比赛摘要" align="center" prop="matchSummary" min-width="440" fixed="left">
+            <el-table-column label="比赛摘要" align="left" prop="matchSummary" min-width="440" fixed="left"
+              class-name="dortmund-long-text-cell">
               <template slot-scope="scope">
                 <button v-if="hasMatchId(scope.row)" type="button" class="odds-match-summary-link"
                   :title="`查看 ${displayValue(scope.row.matchSummary, '比赛')} 的详情`"
@@ -72,14 +77,14 @@
                 <span v-else>{{ displayValue(scope.row.matchSummary, '-') }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="让分值" align="center" prop="handicapValue" width="80">
+            <el-table-column label="让分值" align="center" prop="handicapValue" width="70">
               <template slot-scope="scope">
                 <span class="odds-handicap-value" :class="handicapToneClass(scope.row.handicapValue)">
-                  {{ displayValue(scope.row.handicapValue, '-') }}
+                  {{ formatHandicapValue(scope.row.handicapValue) }}
                 </span>
               </template>
             </el-table-column>
-            <el-table-column label="倍率编码" align="center" prop="oddsCode" min-width="190" show-overflow-tooltip />
+            <el-table-column label="倍率编码" align="center" prop="oddsCode" min-width="200" show-overflow-tooltip />
             <el-table-column label="有效状态" align="center" prop="activeFlag" width="100">
               <template slot-scope="scope">
                 <dict-tag :options="dict.type.sys_yes_no || []" :value="scope.row.activeFlag" />
@@ -384,6 +389,17 @@ export default {
     formatOddsValue(value) {
       return this.displayValue(value, '-');
     },
+    // 让分值列统一展示可读数值；缺失、空白及非有限数值均按 0 展示，与后端默认值口径一致。
+    formatHandicapValue(value) {
+      if (value === null || value === undefined || String(value).trim() === '') {
+        return '0';
+      }
+      const numericValue = Number(value);
+      if (!Number.isFinite(numericValue)) {
+        return '0';
+      }
+      return String(numericValue);
+    },
     // 空值处理：仅 null、undefined 和空白字符串视为缺失，保留数字 0
     displayValue(value, fallback = '-') {
       if (value === null || value === undefined) {
@@ -454,6 +470,17 @@ export default {
     handleMatchSelectorConfirm(match) {
       this.selectedMatch = match || null;
       this.queryParams.matchCode = match ? match.matchCode : null;
+      this.handleQuery();
+    },
+    openMatchSelector(event) {
+      if (event && event.target && event.target.closest && event.target.closest(".el-input__clear")) {
+        return;
+      }
+      this.matchSelectorVisible = true;
+    },
+    clearSelectedMatch() {
+      this.selectedMatch = null;
+      this.queryParams.matchCode = null;
       this.handleQuery();
     },
     handleAdd() {
@@ -535,10 +562,10 @@ export default {
       this.matchDetailId = row.matchId;
       this.matchDetailVisible = true;
     },
-    // 让分值保留数值语义：正值为绿、负值为红，零和空值保持中性。
+    // 让分值保留数值语义：正值为绿、负值为红，零、空值和异常值按中性处理。
     handicapToneClass(value) {
       if (value === null || value === undefined || String(value).trim() === '') {
-        return 'is-empty';
+        return 'is-neutral';
       }
       const numericValue = Number(value);
       if (!Number.isFinite(numericValue) || numericValue === 0) {

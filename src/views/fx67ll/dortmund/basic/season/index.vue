@@ -94,8 +94,8 @@
         </el-table-column>
         <el-table-column label="赛季排序" align="center" prop="seasonSort" width="96" sortable
           :sort-orders="['descending', 'ascending']" />
-        <el-table-column label="赛季备注" align="center" prop="seasonRemark" min-width="200"
-          :show-overflow-tooltip="true" />
+        <el-table-column label="赛季备注" align="left" prop="seasonRemark" min-width="200" :show-overflow-tooltip="true"
+          class-name="dortmund-long-text-cell" />
         <el-table-column label="记录创建者" align="center" prop="createBy" min-width="100" show-overflow-tooltip>
           <template slot-scope="scope">{{ formatAuditActor(scope.row.createBy) }}</template>
         </el-table-column>

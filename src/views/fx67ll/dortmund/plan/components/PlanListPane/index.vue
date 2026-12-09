@@ -3,8 +3,8 @@
   <div class="plan-list-pane">
     <el-table v-loading="loading" :data="rows" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="46" align="center" />
-      <el-table-column label="方案计划" align="center" prop="planContent" min-width="230" fixed="left"
-        :show-overflow-tooltip="true" />
+      <el-table-column label="方案计划" align="left" prop="planContent" min-width="230" fixed="left"
+        :show-overflow-tooltip="true" class-name="dortmund-long-text-cell" />
       <el-table-column label="关联比赛" align="center" width="80" fixed="left">
         <template slot-scope="scope">
           <button v-if="matchCount(scope.row) > 0" type="button" class="plan-count-link"
@@ -32,17 +32,17 @@
       </el-table-column>
       <el-table-column label="预计本金" align="center" prop="planExpectedPrincipal" width="120">
         <template slot-scope="scope">
-          <span class="plan-amount-text">{{ formatAmount(effectivePrincipal(scope.row)) }}</span>
+          <span class="plan-amount-text">{{ formatAmount(expectedPrincipal(scope.row)) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="预计倍率" align="center" prop="planExpectedOdds" width="120">
         <template slot-scope="scope">
-          <span class="plan-rate-tag">{{ displayNumber(effectiveOdds(scope.row)) }}</span>
+          <span class="plan-rate-tag">{{ displayNumber(expectedOdds(scope.row)) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="预计回报" align="center" prop="planExpectedReturn" width="120">
         <template slot-scope="scope">
-          <span class="plan-amount-text">{{ formatAmount(effectiveReturn(scope.row)) }}</span>
+          <span class="plan-amount-text">{{ formatAmount(expectedReturn(scope.row)) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="实际本金" align="center" prop="planActualPrincipal" width="120">
@@ -60,7 +60,8 @@
           <span class="plan-amount-text">{{ formatAmount(scope.row.planActualReturn) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="其他说明" align="center" prop="planRemark" min-width="230" :show-overflow-tooltip="true" />
+      <el-table-column label="其他说明" align="left" prop="planRemark" min-width="230" :show-overflow-tooltip="true"
+        class-name="dortmund-long-text-cell" />
       <el-table-column label="记录创建者" align="center" prop="createBy" min-width="100" show-overflow-tooltip>
         <template slot-scope="scope">{{ formatAuditActor(scope.row.createBy) }}</template>
       </el-table-column>
@@ -73,7 +74,8 @@
       <el-table-column label="记录更新者" align="center" prop="updateBy" min-width="100" show-overflow-tooltip>
         <template slot-scope="scope">{{ formatAuditActor(scope.row.updateBy) }}</template>
       </el-table-column>
-      <el-table-column label="记录更新时间" align="center" prop="updateTime" width="150" class-name="dortmund-nowrap-cell" sortable>
+      <el-table-column label="记录更新时间" align="center" prop="updateTime" width="150" class-name="dortmund-nowrap-cell"
+        sortable>
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.updateTime, "{y}-{m}-{d} {h}:{i}:{s}") || "-" }}</span>
         </template>
@@ -136,11 +138,11 @@ export default {
       if (Number.isFinite(count) && count >= 0) {
         return count;
       }
-      return (row.matches || []).length;
+      return Array.isArray(row.matches) ? row.matches.length : 0;
     },
     // 关联组合数量统一按组合主键集合计算，避免列表局部刷新时不同字段不同步。
     combinationCount(row) {
-      return (row.combinationIds || []).length;
+      return Array.isArray(row.combinationIds) ? row.combinationIds.length : 0;
     },
     // 方案六项指标由前端自动汇总并作为最终确认值保存，列表直接展示已保存值。
     expectedPrincipal(row) {

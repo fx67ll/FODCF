@@ -48,7 +48,7 @@
         </div>
       </div>
       <div class="odds-active-extra">
-        <span>让分值 <b>{{ formatValue(activeOdds.handicapValue) }}</b></span>
+        <span>让分值 <b>{{ formatHandicapValue(activeOdds.handicapValue) }}</b></span>
         <span>来源时间 <b>{{ formatDateTime(activeOdds.sourceTime) }}</b></span>
       </div>
     </div>
@@ -63,7 +63,7 @@
         </div>
       </div>
       <el-table :data="versions" size="small" row-key="oddsId" empty-text="暂无倍率版本">
-        <el-table-column label="倍率编码" prop="oddsCode" min-width="150" show-overflow-tooltip />
+        <el-table-column label="倍率编码" prop="oddsCode" min-width="150" show-overflow-tooltip align="center" />
         <el-table-column label="状态" align="center" prop="activeFlag" width="100">
           <template slot-scope="scope">
             <el-tag :type="scope.row.activeFlag === 'Y' ? 'success' : 'info'" size="mini">
@@ -74,7 +74,9 @@
         <el-table-column label="来源时间" align="center" prop="sourceTime" width="150" class-name="dortmund-nowrap-cell">
           <template slot-scope="scope">{{ formatDateTime(scope.row.sourceTime) }}</template>
         </el-table-column>
-        <el-table-column label="让分值" align="center" prop="handicapValue" width="92" />
+        <el-table-column label="让分值" align="center" prop="handicapValue" width="92">
+          <template slot-scope="scope">{{ formatHandicapValue(scope.row.handicapValue) }}</template>
+        </el-table-column>
         <el-table-column label="主/平/客" align="center" prop="homeWinOdds" min-width="118">
           <template slot-scope="scope">
             {{ formatValue(scope.row.homeWinOdds) }} / {{ formatValue(scope.row.drawOdds) }} /
@@ -324,6 +326,10 @@ export default {
     },
     formatValue(value) {
       return value === null || value === undefined || value === "" ? "-" : value;
+    },
+    // 让分值缺失时按业务约定展示 0，真实零值仍保持原样。
+    formatHandicapValue(value) {
+      return value === null || value === undefined || String(value).trim() === "" ? 0 : value;
     },
     formatWeight(value) {
       return formatOddsWeight(value);

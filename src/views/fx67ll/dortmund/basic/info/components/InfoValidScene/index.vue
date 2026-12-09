@@ -27,11 +27,12 @@
               <dict-tag :options="dict.type.fx67ll_dortmund_info_point_type" :value="scope.row.infoPointType" />
             </template>
           </el-table-column>
-          <el-table-column label="信息点标题" align="center" prop="pointTitle" min-width="160"
-            :show-overflow-tooltip="true" />
-          <el-table-column label="信息点内容" align="center" prop="pointContent" min-width="200"
-            :show-overflow-tooltip="true" />
-          <el-table-column label="信息来源" align="center" prop="sourceName" width="130" :show-overflow-tooltip="true" />
+          <el-table-column label="信息点标题" align="left" prop="pointTitle" min-width="160" :show-overflow-tooltip="true"
+            class-name="dortmund-long-text-cell" />
+          <el-table-column label="信息点内容" align="left" prop="pointContent" min-width="200" :show-overflow-tooltip="true"
+            class-name="dortmund-long-text-cell" />
+          <el-table-column label="信息来源" align="left" prop="sourceName" width="130" :show-overflow-tooltip="true"
+            class-name="dortmund-long-text-cell" />
           <el-table-column label="是否可公开" align="center" prop="allowPublic" width="100">
             <template slot-scope="scope">
               <dict-tag :options="dict.type.fx67ll_dortmund_allow_public" :value="scope.row.allowPublic" />
@@ -52,12 +53,14 @@
               <dict-tag :options="dict.type.fx67ll_dortmund_info_point_type" :value="scope.row.infoPointType" />
             </template>
           </el-table-column>
-          <el-table-column label="信息点标题" align="center" prop="pointTitle" min-width="160"
-            :show-overflow-tooltip="true" />
-          <el-table-column label="信息点内容" align="center" prop="pointContent" min-width="200"
-            :show-overflow-tooltip="true" />
-          <el-table-column label="信息来源" align="center" prop="sourceName" width="130" :show-overflow-tooltip="true" />
-          <el-table-column label="排除原因" align="center" prop="excludeReason" width="240" :show-overflow-tooltip="true" />
+          <el-table-column label="信息点标题" align="left" prop="pointTitle" min-width="160" :show-overflow-tooltip="true"
+            class-name="dortmund-long-text-cell" />
+          <el-table-column label="信息点内容" align="left" prop="pointContent" min-width="200" :show-overflow-tooltip="true"
+            class-name="dortmund-long-text-cell" />
+          <el-table-column label="信息来源" align="left" prop="sourceName" width="130" :show-overflow-tooltip="true"
+            class-name="dortmund-long-text-cell" />
+          <el-table-column label="排除原因" align="left" prop="excludeReason" width="240" :show-overflow-tooltip="true"
+            class-name="dortmund-long-text-cell" />
           <el-table-column label="是否可公开" align="center" prop="allowPublic" width="100">
             <template slot-scope="scope">
               <dict-tag :options="dict.type.fx67ll_dortmund_allow_public" :value="scope.row.allowPublic" />

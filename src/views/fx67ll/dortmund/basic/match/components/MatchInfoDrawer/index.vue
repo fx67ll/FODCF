@@ -1,7 +1,7 @@
 <template>
   <el-drawer :visible.sync="drawerVisible" title="比赛关联信息点" :size="drawerSize" direction="rtl" append-to-body
-    destroy-on-close custom-class="match-info-drawer dortmund-theme-drawer" :wrapper-closable="false" @opened="handleOpened"
-    @closed="handleClosed">
+    destroy-on-close custom-class="match-info-drawer dortmund-theme-drawer" :wrapper-closable="false"
+    @opened="handleOpened" @closed="handleClosed">
     <div class="match-info-drawer-body">
       <div class="match-info-summary" v-if="match">
         <div class="match-info-summary-icon"><i class="el-icon-notebook-2"></i></div>
@@ -110,8 +110,10 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="信息点标题" prop="pointTitle" min-width="170" show-overflow-tooltip />
-          <el-table-column label="信息来源" prop="sourceName" width="130" show-overflow-tooltip />
+          <el-table-column label="信息点标题" prop="pointTitle" min-width="170" show-overflow-tooltip
+            class-name="dortmund-long-text-cell" align="left" />
+          <el-table-column label="信息来源" prop="sourceName" width="130" show-overflow-tooltip
+            class-name="dortmund-long-text-cell" align="left" />
           <el-table-column label="采集时间" align="center" prop="collectTime" width="150" class-name="dortmund-nowrap-cell">
             <template slot-scope="scope">{{ formatDateTime(scope.row.collectTime) }}</template>
           </el-table-column>

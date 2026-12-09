@@ -430,6 +430,44 @@ $dl-theme: var(--current-color, #2ecc71);
   animation: dlRise 0.36s ease both;
 }
 
+/**
+ * 多特蒙德模块表格统一对齐：
+ * 默认表头与单元格居中；显式 left/right 的列保持表头与内容一致；
+ * 叙述型长文本列通过 dortmund-long-text-cell 统一左对齐并保留省略提示。
+ */
+.dl-page,
+.dortmund-secondary-page,
+.dortmund-theme-drawer,
+.dortmund-json-import-drawer {
+  .el-table {
+    th.el-table__cell > .cell,
+    td.el-table__cell > .cell {
+      text-align: center;
+      justify-content: center;
+    }
+
+    th.el-table__cell.is-left > .cell,
+    td.el-table__cell.is-left > .cell {
+      text-align: left;
+      justify-content: flex-start;
+    }
+
+    th.el-table__cell.is-right > .cell,
+    td.el-table__cell.is-right > .cell {
+      text-align: right;
+      justify-content: flex-end;
+    }
+
+    th.el-table__cell.dortmund-long-text-cell > .cell,
+    td.el-table__cell.dortmund-long-text-cell > .cell,
+    th.el-table__cell.dortmund-long-text-cell .cell.el-tooltip,
+    td.el-table__cell.dortmund-long-text-cell .cell.el-tooltip {
+      text-align: left !important;
+      justify-content: flex-start;
+    }
+  }
+}
+
 @media (max-width: 768px) {
   .dl-page,
   .return-page {

@@ -30,7 +30,7 @@
             <template slot="label">
               <dortmund-form-label label="开始日期" tip="必填；格式yyyy-MM-dd，且不得晚于结束日期" />
             </template>
-            <el-date-picker clearable v-model="newSeasonForm.seasonStartDate" type="date" value-format="yyyy-MM-dd"
+            <el-date-picker v-model="newSeasonForm.seasonStartDate" type="date" value-format="yyyy-MM-dd"
               popper-class="dortmund-theme-popper" style="width: 100%" placeholder="请选择赛季开始日期" />
           </el-form-item>
         </el-col>
@@ -39,7 +39,7 @@
             <template slot="label">
               <dortmund-form-label label="结束日期" tip="必填；格式yyyy-MM-dd，且不得早于开始日期" />
             </template>
-            <el-date-picker clearable v-model="newSeasonForm.seasonEndDate" type="date" value-format="yyyy-MM-dd"
+            <el-date-picker v-model="newSeasonForm.seasonEndDate" type="date" value-format="yyyy-MM-dd"
               popper-class="dortmund-theme-popper" style="width: 100%" placeholder="请选择赛季结束日期" />
           </el-form-item>
         </el-col>

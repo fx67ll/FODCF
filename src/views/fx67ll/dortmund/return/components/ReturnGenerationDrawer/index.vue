@@ -1,6 +1,6 @@
 <template>
   <dortmund-detail-drawer :visible.sync="drawerVisible" title="生成批次详情" :subtitle="drawerSubtitle" icon="el-icon-time"
-    tone="green" size="1160px" :loading="loading" feature="return" :level="level"
+    tone="green" size="1000px" :loading="loading" feature="return" :level="level"
     :shifted="shifted || manualImportVisible || manualTemplateVisible" @closed="handleClosed">
     <dortmund-detail-card title="批次概览" icon="el-icon-data-analysis" tone="green">
       <dortmund-detail-block variant="metric" tone="green" :items="generationMetricItems" />
@@ -35,10 +35,10 @@
       :subtitle="`共 ${(generationDetail.combinations || []).length} 条`">
       <el-table :data="generationDetail.combinations || []" size="small" empty-text="暂无组合"
         class="generation-combination-table">
-        <el-table-column label="回报组合标题" prop="combinationTitle" header-align="center" width="260"
-          show-overflow-tooltip />
-        <el-table-column label="预计回报" header-align="center" align="center" prop="estimatedReturn" width="100" />
-        <el-table-column label="偏差金额" header-align="center" align="center" prop="deviationAmount" width="100">
+        <el-table-column label="回报组合标题" prop="combinationTitle" align="left" header-align="left" width="230"
+          show-overflow-tooltip class-name="dortmund-long-text-cell" />
+        <el-table-column label="预计回报" header-align="center" align="center" prop="estimatedReturn" width="80" />
+        <el-table-column label="偏差金额" header-align="center" align="center" prop="deviationAmount" width="90">
           <template slot-scope="scope">
             <span :class="['deviation-amount', deviationTone(scope.row.deviationAmount)]">
               <i v-if="deviationIcon(scope.row.deviationAmount)" :class="deviationIcon(scope.row.deviationAmount)"></i>
@@ -46,18 +46,19 @@
             </span>
           </template>
         </el-table-column>
-        <el-table-column label="AI置信度" header-align="center" align="center" prop="aiConfidence" width="100">
+        <el-table-column label="AI置信度" header-align="center" align="center" prop="aiConfidence" width="90">
           <template slot-scope="scope">{{ formatConfidence(scope.row.aiConfidence) }}</template>
         </el-table-column>
-        <el-table-column label="AI风险提示" header-align="center" prop="riskNotes" min-width="180" show-overflow-tooltip />
-        <el-table-column label="采用状态" header-align="center" align="center" prop="adoptedFlag" width="100" fixed="right">
+        <el-table-column label="AI风险提示" align="left" header-align="left" prop="riskNotes" min-width="180"
+          show-overflow-tooltip class-name="dortmund-long-text-cell" />
+        <el-table-column label="采用状态" header-align="center" align="center" prop="adoptedFlag" width="80" fixed="right">
           <template slot-scope="scope">
             <el-tag :type="scope.row.adoptedFlag === 'Y' ? 'success' : 'info'" size="mini">
               {{ scope.row.adoptedFlag === "Y" ? "已采用" : "未采用" }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="核验状态" header-align="center" align="center" prop="verificationStatus" width="110"
+        <el-table-column label="核验状态" header-align="center" align="center" prop="verificationStatus" width="90"
           fixed="right">
           <template slot-scope="scope">
             <dortmund-verification-status-tag :status="scope.row.verificationStatus" />

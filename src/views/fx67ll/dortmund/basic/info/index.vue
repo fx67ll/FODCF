@@ -16,12 +16,16 @@
               </el-select>
             </el-form-item>
             <el-form-item label="所属赛季" prop="seasonId" v-if="queryParams.infoPointType === 'T'">
-              <dortmund-season-select ref="seasonSelect" v-model="queryParams.seasonId" :enter-callback="handleQuery"
-                @change="handleFilterChange" />
+              <dortmund-season-select ref="seasonSelect" v-model="queryParams.seasonId" clearable
+                :enter-callback="handleQuery" @change="handleFilterChange" />
             </el-form-item>
             <el-form-item label="所属比赛" prop="matchId" v-if="queryParams.infoPointType === 'M'">
-              <el-input :value="formatSelectedMatch(selectedMatch)" readonly placeholder="请选择所属比赛"
-                @click.native="matchSelectorVisible = true" />
+              <el-tooltip :disabled="!selectedMatch" :content="formatSelectedMatch(selectedMatch)" placement="top"
+                popper-class="dortmund-theme-popper">
+                <el-input :value="formatSelectedMatch(selectedMatch)" class="dortmund-clickable-input" readonly
+                  clearable placeholder="请选择所属比赛" @click.native="openMatchSelector($event)"
+                  @clear="clearSelectedMatch" />
+              </el-tooltip>
             </el-form-item>
             <el-form-item label="信息点标题" prop="pointTitle">
               <el-input v-model="queryParams.pointTitle" placeholder="请输入信息点标题关键字" clearable @input="handleFilterInput"
@@ -267,7 +271,11 @@ export default {
         this.selectedMatch = null;
       }
       listInfoPoint(this.queryParams).then(response => {
-        this.infoPointList = this.formatObjectArrayNullProperty(response.rows || []);
+        // 球队关系是数组契约，空值必须保留为空数组，避免表格渲染时调用 map 失败。
+        this.infoPointList = this.formatObjectArrayNullProperty(response.rows || []).map(row => ({
+          ...row,
+          teamRels: Array.isArray(row.teamRels) ? row.teamRels : [],
+        }));
         this.total = response.total || 0;
       }).catch(() => {
         // 列表加载失败时清空旧数据，避免筛选条件与残留结果不一致
@@ -306,6 +314,17 @@ export default {
       this.queryParams.matchId = match ? match.matchId : null;
       this.handleQuery();
     },
+    openMatchSelector(event) {
+      if (event && event.target && event.target.closest && event.target.closest(".el-input__clear")) {
+        return;
+      }
+      this.matchSelectorVisible = true;
+    },
+    clearSelectedMatch() {
+      this.selectedMatch = null;
+      this.queryParams.matchId = null;
+      this.handleQuery();
+    },
     // 多选框选中数据
     handleSelectionChange(selection) {
       this.ids = selection.map(item => item.infoPointId)
@@ -342,8 +361,9 @@ export default {
           seasonId: detail.seasonId,
           // 归属只读展示用的冗余字段（不进入提交数据）
           seasonName: detail.seasonName,
-          teamIds: (detail.teamRels || []).filter(rel => rel.relationStatus === "0").map(rel => rel.teamId),
-          teamRels: detail.teamRels || [],
+          teamIds: (Array.isArray(detail.teamRels) ? detail.teamRels : [])
+            .filter(rel => rel.relationStatus === "0").map(rel => rel.teamId),
+          teamRels: Array.isArray(detail.teamRels) ? detail.teamRels : [],
           matchId: detail.matchId,
           matchTime: detail.matchTime,
           homeTeamName: detail.homeTeamName,

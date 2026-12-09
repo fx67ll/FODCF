@@ -349,6 +349,7 @@ export default {
   gap: 13px;
   align-items: flex-start;
   padding: 16px 18px;
+  margin-top: 12px;
   margin-bottom: 14px;
   overflow: hidden;
   background: linear-gradient(135deg, #f2fbf6 0%, #fbfefc 58%, #fff 100%);

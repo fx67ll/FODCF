@@ -7,7 +7,7 @@
       :can-view-reason="hasRemarkQueryPermission" />
 
     <dortmund-odds-statistics-panel :rows="detail.oddsStatistics || []" title="组合倍率选择统计"
-      subtitle="逐场展示组合已选倍率、倍率快照与比赛赛果，数据由后端 SQL 聚合返回" />
+      subtitle="按比赛与倍率赛果去重合并，集中展示选择类型、倍率快照与来源组合" />
 
     <dortmund-actual-metrics-editor :combination="detail" :locked="Boolean(detail.planLinked)"
       @saved="handleActualMetricsSaved" />

@@ -119,7 +119,7 @@
               <template slot="label">
                 <dortmund-form-label label="信息来源地址" tip="选填；最多1023个字符，建议填写完整URL" />
               </template>
-              <el-input v-model="editForm.sourceUrl" :maxlength="limits.infoSourceUrl" show-word-limit
+              <el-input v-model="editForm.sourceUrl" :maxlength="limits.infoSourceUrl" show-word-limit clearable
                 placeholder="请输入信息来源地址" />
             </el-form-item>
           </el-col>
@@ -139,9 +139,8 @@
               <template slot="label">
                 <dortmund-form-label label="信息采集时间" tip="必填；格式yyyy-MM-dd HH:mm:ss" />
               </template>
-              <el-date-picker clearable v-model="editForm.collectTime" type="datetime"
-                popper-class="dortmund-theme-popper" value-format="yyyy-MM-dd HH:mm:ss" style="width: 100%"
-                placeholder="请选择信息采集时间">
+              <el-date-picker v-model="editForm.collectTime" type="datetime" popper-class="dortmund-theme-popper"
+                value-format="yyyy-MM-dd HH:mm:ss" style="width: 100%" placeholder="请选择信息采集时间">
               </el-date-picker>
               <div class="info-edit-field-hint">信息被采集或录入系统的时间点</div>
             </el-form-item>
@@ -195,7 +194,7 @@
                 <dortmund-form-label label="备注" tip="选填；最多1023个字符" />
               </template>
               <el-input v-model="editForm.pointRemark" type="textarea" :rows="2" :maxlength="limits.infoRemark"
-                show-word-limit placeholder="请输入备注" />
+                clearable show-word-limit placeholder="请输入备注" />
             </el-form-item>
           </el-col>
         </el-row>

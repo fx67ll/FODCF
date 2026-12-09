@@ -429,8 +429,47 @@
                   以下补充目标与固定约束同时生效；重复、冲突或试图弱化固定约束的内容不会成为有效业务目标。
                 </div>
               </div>
+              <!-- 常用补充目标仅写入下方可编辑列表，不改变后端预定义约束；再次点击可撤销。 -->
+              <div class="quick-objective-panel">
+                <div class="quick-objective-head">
+                  <span class="quick-objective-title">
+                    <i class="el-icon-magic-stick"></i>
+                    <strong>常用补充目标</strong>
+                    <small>点击快捷填入，再次点击撤销；仍可在下方继续微调</small>
+                  </span>
+                  <span class="quick-objective-capacity" :class="{ 'is-full': quickObjectiveAtLimit }">
+                    {{ filledSupplementaryObjectiveCount }}
+                    / {{ supplementaryObjectiveLimit }} 条
+                  </span>
+                </div>
+                <div class="quick-objective-chips">
+                  <el-tooltip v-for="(preset, index) in quickObjectivePresets" :key="preset.id"
+                    :content="preset.text" placement="top" :open-delay="220">
+                    <button type="button" class="quick-objective-chip"
+                      :class="{ 'is-active': isQuickObjectiveActive(preset), 'is-pulse': quickObjectivePulseId === preset.id }"
+                      :style="{ animationDelay: `${index * 42}ms` }"
+                      :disabled="quickObjectiveAtLimit && !isQuickObjectiveActive(preset)"
+                      :aria-pressed="isQuickObjectiveActive(preset) ? 'true' : 'false'"
+                      @click="handleQuickObjectivePresetClick(preset)">
+                      <i :class="preset.icon"></i>
+                      <span>{{ preset.label }}</span>
+                      <i :class="isQuickObjectiveActive(preset) ? 'el-icon-check' : 'el-icon-plus'"
+                        class="quick-objective-chip-action"></i>
+                    </button>
+                  </el-tooltip>
+                </div>
+                <div class="quick-objective-meter">
+                  <span class="quick-objective-meter-track">
+                    <span class="quick-objective-meter-fill"
+                      :style="{ width: `${Math.min(quickObjectiveUsedLength / objectiveLimits.maxTotalLength, 1) * 100}%` }"></span>
+                  </span>
+                  <span :class="{ 'is-warning': quickObjectiveAtLimit }">
+                    {{ quickObjectiveAtLimit ? '已达到补充目标条数上限' : '将只追加本次分析意图，不覆盖固定规则' }}
+                  </span>
+                </div>
+              </div>
               <div class="supplementary-list">
-                <div class="supplementary-item" v-for="(item, index) in generateForm.supplementaryObjectives"
+                <div class="supplementary-item" v-for="(item, index) in supplementaryObjectiveList"
                   :key="index">
                   <el-input :value="item" @input="handleSupplementaryObjectiveInput(index, $event)"
                     :maxlength="objectiveLimits.maxSingleLength" show-word-limit
@@ -439,9 +478,9 @@
                     @click="handleRemoveSupplementaryObjective(index)" />
                 </div>
                 <el-button type="text" class="supplementary-add" icon="el-icon-plus"
-                  :disabled="generateForm.supplementaryObjectives.length >= supplementaryObjectiveLimit"
+                  :disabled="supplementaryObjectiveList.length >= supplementaryObjectiveLimit"
                   @click="handleAddSupplementaryObjective">
-                  添加业务目标（{{ generateForm.supplementaryObjectives.length }} / {{ supplementaryObjectiveLimit }}）
+                  添加业务目标（{{ supplementaryObjectiveList.length }} / {{ supplementaryObjectiveLimit }}）
                 </el-button>
               </div>
               <div class="supplementary-conflict" v-if="supplementaryObjectiveConflict">
@@ -754,6 +793,7 @@ import {
   DORTMUND_PREFERENCE_KEYS,
   DORTMUND_PREDEFINED_BUSINESS_OBJECTIVES,
   DORTMUND_RETURN_CONFIG,
+  DORTMUND_SUPPLEMENTARY_OBJECTIVE_PRESETS,
   DORTMUND_RETURN_VERIFICATION_STATUS,
   DORTMUND_RETURN_POLLING,
   buildDortmundPredefinedBusinessObjectives,
@@ -866,6 +906,8 @@ export default {
       analysisPath: DORTMUND_DEFAULT_ANALYSIS_PATH,
       predefinedBusinessObjectives: [...DORTMUND_PREDEFINED_BUSINESS_OBJECTIVES],
       predefinedObjectiveRequestId: 0,
+      quickObjectivePulseId: null,
+      quickObjectivePulseTimer: null,
       generateForm: {
         generationMode: DORTMUND_DEFAULT_GENERATION_MODE,
         hideOdds: DORTMUND_DEFAULT_MASK_ODDS,
@@ -1100,6 +1142,35 @@ export default {
     supplementaryObjectiveLimit() {
       return MAX_SUPPLEMENTARY_OBJECTIVES;
     },
+    supplementaryObjectiveList() {
+      return Array.isArray(this.generateForm.supplementaryObjectives)
+        ? this.generateForm.supplementaryObjectives : [];
+    },
+    filledSupplementaryObjectiveCount() {
+      return this.supplementaryObjectiveList
+        .filter((item) => String(item == null ? "" : item).trim()).length;
+    },
+    quickObjectivePresets() {
+      return DORTMUND_SUPPLEMENTARY_OBJECTIVE_PRESETS;
+    },
+    activeQuickObjectiveKeys() {
+      const keys = new Set();
+      this.supplementaryObjectiveList.forEach((item) => {
+        const key = normalizeDortmundObjectiveText(item);
+        if (key) keys.add(key);
+      });
+      return keys;
+    },
+    quickObjectiveUsedLength() {
+      return this.supplementaryObjectiveList
+        .map((item) => String(item == null ? "" : item).trim())
+        .reduce((total, item) => total + item.length, 0);
+    },
+    quickObjectiveAtLimit() {
+      const filledCount = this.supplementaryObjectiveList
+        .filter((item) => String(item == null ? "" : item).trim()).length;
+      return filledCount >= MAX_SUPPLEMENTARY_OBJECTIVES;
+    },
     statusTone() {
       if (this.generationStatus === "1") return "success";
       if (this.generationStatus === "2") return "failed";
@@ -1189,6 +1260,7 @@ export default {
     this.isPageActive = false;
     this.stopPolling();
     this.stopOngoingPolling();
+    clearTimeout(this.quickObjectivePulseTimer);
     if (typeof document !== "undefined") {
       document.removeEventListener("visibilitychange", this.handleVisibilityChange);
     }
@@ -1617,18 +1689,75 @@ export default {
       });
     },
     handleAddSupplementaryObjective() {
-      if (this.generateForm.supplementaryObjectives.length >= MAX_SUPPLEMENTARY_OBJECTIVES) {
+      const objectives = this.ensureSupplementaryObjectives();
+      if (objectives.length >= MAX_SUPPLEMENTARY_OBJECTIVES) {
         this.$modal.msgWarning(`补充业务目标最多填写 ${MAX_SUPPLEMENTARY_OBJECTIVES} 条`);
         return;
       }
-      this.generateForm.supplementaryObjectives.push("");
+      objectives.push("");
+    },
+    ensureSupplementaryObjectives() {
+      const current = this.generateForm.supplementaryObjectives;
+      if (Array.isArray(current)) return current;
+      const objectives = current == null || current === "" ? [] : [current];
+      this.$set(this.generateForm, "supplementaryObjectives", objectives);
+      return objectives;
+    },
+    isQuickObjectiveActive(preset) {
+      return Boolean(preset && this.activeQuickObjectiveKeys.has(normalizeDortmundObjectiveText(preset.text)));
+    },
+    /**
+     * 快捷补充目标与手工文本共用同一数组和校验；
+     * 点击已存在项时移除全部同文项，未存在时复用首个空行或追加新行。
+     */
+    handleQuickObjectivePresetClick(preset) {
+      if (!preset || !preset.text) return;
+      const key = normalizeDortmundObjectiveText(preset.text);
+      const objectives = this.ensureSupplementaryObjectives();
+      const existingIndexes = [];
+      objectives.forEach((item, index) => {
+        if (normalizeDortmundObjectiveText(item) === key) existingIndexes.push(index);
+      });
+      if (existingIndexes.length) {
+        existingIndexes.sort((left, right) => right - left).forEach((index) => objectives.splice(index, 1));
+        if (!objectives.length || !objectives.some((item) => !String(item == null ? "" : item).trim())) {
+          objectives.push("");
+        }
+        this.$nextTick(() => {
+          if (this.$refs.generateForm) this.$refs.generateForm.clearValidate("supplementaryObjectives");
+        });
+        return;
+      }
+      if (this.quickObjectiveAtLimit) {
+        this.$modal.msgWarning(`补充业务目标最多填写 ${MAX_SUPPLEMENTARY_OBJECTIVES} 条`);
+        return;
+      }
+      if (this.quickObjectiveUsedLength + preset.text.length > MAX_SUPPLEMENTARY_OBJECTIVES_TOTAL_LENGTH) {
+        this.$modal.msgWarning(`补充业务目标合计不能超过 ${MAX_SUPPLEMENTARY_OBJECTIVES_TOTAL_LENGTH} 字`);
+        return;
+      }
+      const emptyIndex = objectives.findIndex((item) => !String(item == null ? "" : item).trim());
+      if (emptyIndex >= 0) {
+        this.$set(objectives, emptyIndex, preset.text);
+      } else {
+        objectives.push(preset.text);
+      }
+      this.quickObjectivePulseId = preset.id;
+      clearTimeout(this.quickObjectivePulseTimer);
+      this.quickObjectivePulseTimer = setTimeout(() => {
+        this.quickObjectivePulseId = null;
+        this.quickObjectivePulseTimer = null;
+      }, 680);
+      this.$nextTick(() => {
+        if (this.$refs.generateForm) this.$refs.generateForm.clearValidate("supplementaryObjectives");
+      });
     },
     handleSupplementaryObjectiveInput(index, value) {
       // 使用 $set 替换数组下标值，确保 Vue 2 能立即重新计算重复/冲突校验并刷新提交按钮状态。
-      this.$set(this.generateForm.supplementaryObjectives, index, value);
+      this.$set(this.ensureSupplementaryObjectives(), index, value);
     },
     handleRemoveSupplementaryObjective(index) {
-      this.generateForm.supplementaryObjectives.splice(index, 1);
+      this.ensureSupplementaryObjectives().splice(index, 1);
       this.$nextTick(() => {
         if (this.$refs.generateForm) this.$refs.generateForm.clearValidate("supplementaryObjectives");
       });
@@ -3674,6 +3803,185 @@ export default {
   border-top: 1px dashed #ecd7ae;
 }
 
+/* 快捷补充目标：与固定约束卡片分层，绿色主题承接页面主动作色。 */
+.quick-objective-panel {
+  width: 100%;
+  padding: 12px 14px 11px;
+  margin-bottom: 14px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 100% 0, rgba(46, 204, 113, 0.1), transparent 38%),
+    linear-gradient(135deg, #f7fcf9 0%, #ffffff 62%, #f5fbf7 100%);
+  border: 1px solid #dceee4;
+  border-radius: 12px;
+}
+
+.quick-objective-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.quick-objective-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  color: #2f5d47;
+
+  i {
+    color: #27ad60;
+  }
+
+  strong {
+    font-size: 12px;
+  }
+
+  small {
+    width: 100%;
+    padding-left: 20px;
+    font-size: 11px;
+    line-height: 1.45;
+    color: #84958c;
+  }
+}
+
+.quick-objective-capacity {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  font-size: 10px;
+  color: #2f7d58;
+  background: #edf9f2;
+  border: 1px solid #ceeada;
+  border-radius: 999px;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+
+  &.is-full {
+    color: #b88230;
+    background: #fdf6ec;
+    border-color: #f2dfbb;
+  }
+}
+
+.quick-objective-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.quick-objective-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 4px 9px;
+  font-family: inherit;
+  font-size: 11px;
+  color: #527064;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #dcebe3;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgba(31, 81, 55, 0.04);
+  opacity: 0;
+  animation: quickObjectiveChipIn 0.32s ease forwards;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease,
+    box-shadow 0.2s ease, transform 0.2s ease;
+
+  > i:first-child {
+    font-size: 13px;
+    color: #54a87a;
+  }
+
+  .quick-objective-chip-action {
+    font-size: 10px;
+    color: #9bb0a5;
+    transition: color 0.2s ease, transform 0.24s ease;
+  }
+
+  &:hover:not(:disabled) {
+    color: #1f6f47;
+    background: #f1fbf5;
+    border-color: #b8e2ca;
+    box-shadow: 0 7px 16px rgba(46, 148, 95, 0.12);
+    transform: translateY(-2px);
+
+    .quick-objective-chip-action {
+      color: #27ad60;
+      transform: rotate(90deg);
+    }
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(0) scale(0.97);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(46, 204, 113, 0.38);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.46;
+  }
+
+  &.is-active {
+    color: #1d7348;
+    background: linear-gradient(135deg, #e9f9f0, #f5fdf8);
+    border-color: #8ed4ad;
+    box-shadow: 0 4px 12px rgba(46, 148, 95, 0.12), inset 0 0 0 1px rgba(46, 204, 113, 0.08);
+
+    > i:first-child,
+    .quick-objective-chip-action {
+      color: #1fa75a;
+    }
+  }
+
+  &.is-pulse {
+    animation: quickObjectiveChipPulse 0.66s ease;
+  }
+}
+
+.quick-objective-meter {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 10px;
+  font-size: 10px;
+  line-height: 1.4;
+  color: #8a9b92;
+
+  > span:last-child {
+    flex-shrink: 0;
+    transition: color 0.2s ease;
+
+    &.is-warning {
+      color: #b88230;
+    }
+  }
+}
+
+.quick-objective-meter-track {
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  background: #eaf3ee;
+  border-radius: 999px;
+}
+
+.quick-objective-meter-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #7bdda4, #2ecc71);
+  border-radius: inherit;
+  transition: width 0.36s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
 .supplementary-conflict {
   display: flex;
   align-items: flex-start;
@@ -3717,6 +4025,39 @@ export default {
 .supplementary-add {
   padding: 0;
   color: #1c9e55;
+}
+
+@keyframes quickObjectiveChipIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes quickObjectiveChipPulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  38% {
+    box-shadow: 0 0 0 5px rgba(46, 204, 113, 0.14), 0 7px 16px rgba(46, 148, 95, 0.16);
+    transform: scale(1.045);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quick-objective-chip,
+  .quick-objective-chip.is-pulse {
+    opacity: 1;
+    animation: none;
+    transition: none;
+  }
 }
 
 .generate-warning {

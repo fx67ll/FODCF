@@ -57,94 +57,11 @@
               <i class="el-icon-collection-tag"></i>
               <div class="plan-link-new-panel-copy">
                 <strong>当场新建方案计划</strong>
-                <p>比赛从已有正常比赛中选择，保存时一并创建</p>
+                <p>选择关联回报组合或手动补充组合，保存时一并创建</p>
               </div>
             </div>
-            <el-form ref="newPlanForm" :model="newPlanForm" :rules="newPlanRules" label-position="top"
-              class="plan-link-new-form" :class="{ 'is-wide': layout === 'secondary' }">
-              <div class="plan-link-new-grid">
-                <el-form-item prop="planContent" class="plan-link-new-field is-full">
-                  <span slot="label">
-                    <dortmund-form-label label="方案计划" tip="必填；最多1023个字符" />
-                  </span>
-                  <el-input v-model="newPlanForm.planContent" type="textarea" :rows="3" :maxlength="limits.planContent"
-                    show-word-limit placeholder="请输入方案计划" />
-                </el-form-item>
-                <div class="plan-link-new-group is-full">
-                  <span><i class="el-icon-data-line"></i>预计数据 <em>选填</em></span>
-                  <small>有值时可手工填写；留空表示暂不登记预计值，后续可在方案编辑页按关联组合自动汇总</small>
-                </div>
-                <el-form-item prop="planExpectedPrincipal" class="plan-link-new-field">
-                  <span slot="label">
-                    <dortmund-form-label label="方案预计本金"
-                      :tip="`选填；有值时必须大于等于0，普通十进制数字，最多${numeric.maxPlanAmountIntegerDigits}位整数和${numeric.maxPlanAmountFractionDigits}位小数`" />
-                  </span>
-                  <el-input v-model="newPlanForm.planExpectedPrincipal" placeholder="可空；有值时必须大于等于0" />
-                </el-form-item>
-                <el-form-item prop="planExpectedOdds" class="plan-link-new-field">
-                  <span slot="label">
-                    <dortmund-form-label label="方案预计倍率"
-                      :tip="`选填；有值时必须大于0，普通十进制数字，最多${numeric.maxPlanRateIntegerDigits}位整数和${numeric.maxPlanRateFractionDigits}位小数`" />
-                  </span>
-                  <el-input v-model="newPlanForm.planExpectedOdds" placeholder="可空；有值时必须大于0" />
-                </el-form-item>
-                <el-form-item prop="planExpectedReturn" class="plan-link-new-field">
-                  <span slot="label">
-                    <dortmund-form-label label="方案预计回报"
-                      :tip="`选填；有值时必须大于等于0，普通十进制数字，最多${numeric.maxPlanAmountIntegerDigits}位整数和${numeric.maxPlanAmountFractionDigits}位小数`" />
-                  </span>
-                  <el-input v-model="newPlanForm.planExpectedReturn" placeholder="可空；有值时必须大于等于0" />
-                </el-form-item>
-                <div class="plan-link-new-group is-actual is-full">
-                  <span><i class="el-icon-finished"></i>实际数据 <em class="is-required">必填</em></span>
-                  <small>仅支持手工填写，不随关联回报组合自动计算</small>
-                </div>
-                <el-form-item prop="planActualPrincipal" class="plan-link-new-field">
-                  <span slot="label">
-                    <dortmund-form-label label="方案实际本金"
-                      :tip="`必填；普通十进制数字，最多${numeric.maxPlanAmountIntegerDigits}位整数和${numeric.maxPlanAmountFractionDigits}位小数`" />
-                  </span>
-                  <el-input v-model="newPlanForm.planActualPrincipal" placeholder="请输入实际投入本金" />
-                </el-form-item>
-                <el-form-item prop="planActualOdds" class="plan-link-new-field">
-                  <span slot="label">
-                    <dortmund-form-label label="方案实际倍率"
-                      :tip="`必填；允许为0，普通十进制数字，最多${numeric.maxPlanRateIntegerDigits}位整数和${numeric.maxPlanRateFractionDigits}位小数`" />
-                  </span>
-                  <el-input v-model="newPlanForm.planActualOdds" placeholder="请输入实际倍率" />
-                </el-form-item>
-                <el-form-item prop="planActualReturn" class="plan-link-new-field">
-                  <span slot="label">
-                    <dortmund-form-label label="方案实际回报"
-                      :tip="`必填；允许为0，普通十进制数字，最多${numeric.maxPlanAmountIntegerDigits}位整数和${numeric.maxPlanAmountFractionDigits}位小数`" />
-                  </span>
-                  <el-input v-model="newPlanForm.planActualReturn" placeholder="请输入实际回报" />
-                </el-form-item>
-                <el-form-item prop="matchIds" class="plan-link-new-field is-full">
-                  <span slot="label">
-                    <dortmund-form-label label="关联比赛" tip="必填；至少选择一场状态正常的已有比赛" />
-                  </span>
-                  <common-enhanced-select ref="newPlanMatchSelect" v-model="newPlanForm.matchIds" valueKey="matchId"
-                    labelKey="matchName" :api-func="listMatch" :query-params="{ matchStatus: '0' }" multiple
-                    popper-class="dortmund-theme-popper" placeholder="请选择已有正常比赛（可多选）" />
-                </el-form-item>
-                <el-form-item prop="planRemark" class="plan-link-new-field is-full">
-                  <span slot="label">
-                    <dortmund-form-label label="其他说明" tip="选填；最多1023个字符" />
-                  </span>
-                  <el-input v-model="newPlanForm.planRemark" type="textarea" :rows="2" :maxlength="limits.planRemark"
-                    show-word-limit placeholder="请输入其他说明" />
-                </el-form-item>
-              </div>
-              <div class="plan-link-new-actions">
-                <div class="plan-link-new-tip" v-if="!hasSelectableMatch">
-                  没有可选的正常比赛，请前往比赛页或方案计划页先创建
-                </div>
-                <el-button type="success" plain icon="el-icon-plus" size="mini" @click="handleAddNewPlan">
-                  加入新建列表
-                </el-button>
-              </div>
-            </el-form>
+            <plan-edit-scene :key="newPlanEditorKey" embedded draft-mode :initial-form="newPlanDraftForm"
+              @save="handleAddNewPlanFromEditor" @back="toggleNewPlanPanel" />
             <!-- 已加入的当场新建方案计划 -->
             <div class="plan-link-tags" v-if="newPlanList.length > 0">
               <el-tag v-for="(plan, index) in newPlanList" :key="'new' + index" size="small" type="success" closable
@@ -161,8 +78,10 @@
             <div class="plan-link-summary-plan-header">
               <span class="plan-link-summary-plan-content">{{ formatPlanSummaryText(plan) }}</span>
               <span class="plan-link-summary-plan-extra">
-                预计本金：{{ displayPlanAmount(plan.planExpectedPrincipal) }} 预计倍率：{{ displayPlanAmount(plan.planExpectedOdds) }}
-                预计回报：{{ displayPlanAmount(plan.planExpectedReturn) }} 实际本金：{{ displayPlanAmount(plan.planActualPrincipal) }} 实际倍率：{{
+                预计本金：{{ displayPlanAmount(plan.planExpectedPrincipal) }} 预计倍率：{{
+                  displayPlanAmount(plan.planExpectedOdds) }}
+                预计回报：{{ displayPlanAmount(plan.planExpectedReturn) }} 实际本金：{{
+                  displayPlanAmount(plan.planActualPrincipal) }} 实际倍率：{{
                   displayPlanAmount(plan.planActualOdds) }} 实际回报：{{ displayPlanAmount(plan.planActualReturn) }}
               </span>
             </div>
@@ -188,33 +107,18 @@
 </template>
 
 <script>
-import { listMatch } from "@/api/fx67ll/dortmund/match";
-
 import { checkPermi } from "@/utils/common/permission";
 
-import CommonEnhancedSelect from "@/components/CommonEnhancedSelect/index";
 import DortmundPlanSelectorModal from "@/views/fx67ll/dortmund/other/component/DortmundPlanSelectorModal/index";
-import DortmundFormLabel from "@/views/fx67ll/dortmund/other/component/DortmundFormLabel/index";
-import {
-  DORTMUND_LIMITS,
-  decimalRule,
-  optionalTextRule,
-  requiredTextRule,
-  trimText,
-} from "@/views/fx67ll/dortmund/other/utils/validation";
-import {
-  DORTMUND_BUSINESS_MINIMUMS,
-  DORTMUND_DISPLAY_COUNTS,
-  DORTMUND_NUMERIC,
-  DORTMUND_PAGINATION,
-} from "@/views/fx67ll/dortmund/other/config/moduleConfig";
+import PlanEditScene from "@/views/fx67ll/dortmund/plan/components/PlanEditScene/index";
+import { DORTMUND_DISPLAY_COUNTS } from "@/views/fx67ll/dortmund/other/config/moduleConfig";
 
 // 所达比赛默认折叠条数
 const MATCH_COLLAPSE_COUNT = DORTMUND_DISPLAY_COUNTS.planLinkMatchCollapse;
 
 export default {
   name: "PlanLinkSelector",
-  components: { CommonEnhancedSelect, DortmundPlanSelectorModal, DortmundFormLabel },
+  components: { DortmundPlanSelectorModal, PlanEditScene },
   props: {
     // 编辑回显的已有关联方案计划主键集合（数组，新增场景为空）
     planIds: {
@@ -250,8 +154,9 @@ export default {
       newPlanVisible: false,
       // 已加入的当场新建方案计划列表（提交进 newPlans）
       newPlanList: [],
-      // 当场新建方案计划表单
-      newPlanForm: {
+      // 宽页面复用方案编辑场景：每次加入草稿后重建编辑器，避免残留上一条输入。
+      newPlanEditorKey: 0,
+      newPlanDraftForm: {
         planContent: null,
         planExpectedPrincipal: null,
         planExpectedOdds: null,
@@ -260,64 +165,8 @@ export default {
         planActualOdds: null,
         planActualReturn: null,
         planRemark: null,
-        matchIds: [],
-      },
-      // 当场新建方案计划表单校验
-      newPlanRules: {
-        planContent: [
-          requiredTextRule("方案计划", DORTMUND_LIMITS.planContent)
-        ],
-        planExpectedPrincipal: [
-          decimalRule("方案预计本金", {
-            min: 0,
-            maxIntegerDigits: DORTMUND_NUMERIC.maxPlanAmountIntegerDigits,
-            maxFractionDigits: DORTMUND_NUMERIC.maxPlanAmountFractionDigits,
-          })
-        ],
-        planExpectedOdds: [
-          decimalRule("方案预计倍率", {
-            minExclusive: 0,
-            maxIntegerDigits: DORTMUND_NUMERIC.maxPlanRateIntegerDigits,
-            maxFractionDigits: DORTMUND_NUMERIC.maxPlanRateFractionDigits,
-          })
-        ],
-        planExpectedReturn: [
-          decimalRule("方案预计回报", {
-            min: 0,
-            maxIntegerDigits: DORTMUND_NUMERIC.maxPlanAmountIntegerDigits,
-            maxFractionDigits: DORTMUND_NUMERIC.maxPlanAmountFractionDigits,
-          })
-        ],
-        planActualPrincipal: [
-          decimalRule("方案实际本金", {
-            required: true,
-            min: 0,
-            maxIntegerDigits: DORTMUND_NUMERIC.maxPlanAmountIntegerDigits,
-            maxFractionDigits: DORTMUND_NUMERIC.maxPlanAmountFractionDigits,
-          })
-        ],
-        planActualOdds: [
-          decimalRule("方案实际倍率", {
-            required: true,
-            min: 0,
-            maxIntegerDigits: DORTMUND_NUMERIC.maxPlanRateIntegerDigits,
-            maxFractionDigits: DORTMUND_NUMERIC.maxPlanRateFractionDigits,
-          })
-        ],
-        planActualReturn: [
-          decimalRule("方案实际回报", {
-            required: true,
-            min: 0,
-            maxIntegerDigits: DORTMUND_NUMERIC.maxPlanAmountIntegerDigits,
-            maxFractionDigits: DORTMUND_NUMERIC.maxPlanAmountFractionDigits,
-          })
-        ],
-        matchIds: [
-          { required: true, type: "array", min: DORTMUND_BUSINESS_MINIMUMS.planMatchCount, message: "至少要关联一场比赛", trigger: "change" }
-        ],
-        planRemark: [
-          optionalTextRule("其他说明", DORTMUND_LIMITS.planRemark)
-        ],
+        combinationIds: [],
+        manualCombinations: [],
       },
       // 展开全部所达比赛的方案计划主键集合
       expandedPlanMatchIds: [],
@@ -325,18 +174,9 @@ export default {
       touched: false,
       // 已选方案计划抽屉开关
       planSelectorVisible: false,
-      // 是否已检查正常比赛可用性（只在展开当场新建时检查一次）
-      matchAvailabilityChecked: false,
-      matchCount: 0,
     };
   },
   computed: {
-    limits() {
-      return DORTMUND_LIMITS;
-    },
-    numeric() {
-      return DORTMUND_NUMERIC;
-    },
     // 同时具备方案计划列表与查询权限时才渲染整个区域
     hasPlanListPermission() {
       return checkPermi(["dortmund:plan:list"]);
@@ -355,10 +195,6 @@ export default {
     selectedTotal() {
       return this.selectedPlanIds.length + this.newPlanList.length;
     },
-    // 是否有可选的正常比赛
-    hasSelectableMatch() {
-      return !this.matchAvailabilityChecked || this.matchCount > 0;
-    },
   },
   watch: {
     // 回显主键集合变化时重置关联区域（编辑弹窗每次打开都会传入新的回显集合）
@@ -367,17 +203,6 @@ export default {
     },
   },
   created() {
-    // 比赛下拉包装接口：为每个选项拼装 matchName 展示文案（后台比赛数据无 matchName 冗余字段）
-    this.listMatch = (query) => {
-      return listMatch(query).then((response) => {
-        const rows = (response.rows || []).map((match) => ({
-          ...match,
-          matchName: this.formatMatchOptionLabel(match),
-        }));
-        return { ...response, rows };
-      });
-    };
-
     // 编辑回显：按回显集合初始化已选状态
     this.resetSelection();
   },
@@ -389,27 +214,15 @@ export default {
     },
     // 抽屉确认：同步已选主键与详情快照
     handlePlanSelected(plans) {
-      const rows = plans || [];
+      const rows = Array.isArray(plans) ? plans : [];
       this.selectedPlanIds = rows.map(plan => plan.planId);
       this.selectedPlanList = [...rows];
       this.touched = true;
       this.planSelectorVisible = false;
     },
-    // 延迟检查是否存在正常比赛，避免弹窗初始化时的空闲请求
-    ensureMatchAvailability() {
-      if (this.matchAvailabilityChecked) {
-        return;
-      }
-      this.matchAvailabilityChecked = true;
-      listMatch({ pageNum: 1, pageSize: DORTMUND_PAGINATION.existenceCheckPageSize, matchStatus: "0" }).then(response => {
-        this.matchCount = Number(response.total) || (response.rows || []).length;
-      }).catch(() => {
-        this.matchAvailabilityChecked = false;
-      });
-    },
     // 重置关联区域的已选与新建状态（回显集合变化或弹窗重新打开时调用）
     resetSelection() {
-      this.selectedPlanIds = [...(this.planIds || [])];
+      this.selectedPlanIds = [...(Array.isArray(this.planIds) ? this.planIds : [])];
       this.newPlanList = [];
       this.newPlanVisible = false;
       this.resetNewPlanForm();
@@ -417,14 +230,12 @@ export default {
       this.expanded = false;
       this.expandedPlanMatchIds = [];
       this.planSelectorVisible = false;
-      this.matchAvailabilityChecked = false;
-      this.matchCount = 0;
       this.syncSelectedPlanList();
     },
     // 按已选主键集合同步详情快照（优先使用传入的回显详情）
     syncSelectedPlanList() {
       const plansById = {};
-      (this.plans || []).forEach(plan => {
+      (Array.isArray(this.plans) ? this.plans : []).forEach(plan => {
         plansById[plan.planId] = plan;
       });
       this.selectedPlanList = this.selectedPlanIds
@@ -446,16 +257,11 @@ export default {
       this.newPlanVisible = !this.newPlanVisible;
       if (!this.newPlanVisible) {
         this.resetNewPlanForm();
-      } else {
-        this.ensureMatchAvailability();
       }
-      this.$nextTick(() => {
-        this.$refs["newPlanForm"] && this.$refs["newPlanForm"].clearValidate();
-      });
     },
     // 重置当场新建方案计划表单
     resetNewPlanForm() {
-      this.newPlanForm = {
+      this.newPlanDraftForm = {
         planContent: null,
         planExpectedPrincipal: null,
         planExpectedOdds: null,
@@ -464,33 +270,28 @@ export default {
         planActualOdds: null,
         planActualReturn: null,
         planRemark: null,
-        matchIds: [],
+        combinationIds: [],
+        manualCombinations: [],
       };
+      this.newPlanEditorKey += 1;
     },
-    // 当场新建方案计划加入新建列表
-    handleAddNewPlan() {
-      this.$refs["newPlanForm"].validate(valid => {
-        if (!valid) {
-          return;
-        }
-        this.newPlanList.push({
-          planContent: trimText(this.newPlanForm.planContent),
-          planExpectedPrincipal: trimText(this.newPlanForm.planExpectedPrincipal),
-          planExpectedOdds: trimText(this.newPlanForm.planExpectedOdds),
-          planExpectedReturn: trimText(this.newPlanForm.planExpectedReturn),
-          planActualPrincipal: trimText(this.newPlanForm.planActualPrincipal),
-          planActualOdds: trimText(this.newPlanForm.planActualOdds),
-          planActualReturn: trimText(this.newPlanForm.planActualReturn),
-          planRemark: trimText(this.newPlanForm.planRemark),
-          // 当场新建的方案计划比赛只能是已有正常比赛，不能带 newMatches
-          matchIds: [...this.newPlanForm.matchIds],
-        });
-        this.resetNewPlanForm();
-        this.touched = true;
-        this.$nextTick(() => {
-          this.$refs["newPlanForm"] && this.$refs["newPlanForm"].clearValidate();
-        });
+    // 方案编辑场景返回标准字段、关联组合和方案内手动补充组合，草稿统一等待上级记录保存。
+    handleAddNewPlanFromEditor(plan) {
+      this.newPlanList.push({
+        planContent: plan.planContent,
+        planExpectedPrincipal: plan.planExpectedPrincipal,
+        planExpectedOdds: plan.planExpectedOdds,
+        planExpectedReturn: plan.planExpectedReturn,
+        planActualPrincipal: plan.planActualPrincipal,
+        planActualOdds: plan.planActualOdds,
+        planActualReturn: plan.planActualReturn,
+        planRemark: plan.planRemark,
+        combinationIds: [...(Array.isArray(plan.combinationIds) ? plan.combinationIds : [])],
+        manualCombinations: (Array.isArray(plan.manualCombinations) ? plan.manualCombinations : [])
+          .map((combination) => ({ ...combination })),
       });
+      this.resetNewPlanForm();
+      this.touched = true;
     },
     // 移除一条当场新建方案计划
     handleRemoveNewPlan(index) {
@@ -499,11 +300,11 @@ export default {
     },
     // 是否需要折叠所达比赛（去重后超过5场）
     needMatchesCollapse(plan) {
-      return (plan.matches || []).length > MATCH_COLLAPSE_COUNT;
+      return (Array.isArray(plan && plan.matches) ? plan.matches : []).length > MATCH_COLLAPSE_COUNT;
     },
     // 当前展示的所达比赛（未展开时只显示前5场）
     shownMatchesOfPlan(plan) {
-      const matches = plan.matches || [];
+      const matches = Array.isArray(plan && plan.matches) ? plan.matches : [];
       if (this.isPlanMatchesExpanded(plan.planId) || !this.needMatchesCollapse(plan)) {
         return matches;
       }
@@ -525,14 +326,17 @@ export default {
     formatPlanTagText(plan) {
       const content = plan.planContent || "";
       const summary = content.length > 23 ? content.slice(0, 23) + "…" : content;
-      const matchCount = (plan.matches || []).length || plan.matchCount || 0;
+      const matchCount = (Array.isArray(plan.matches) ? plan.matches.length : 0) || plan.matchCount || 0;
       return `${summary}（${matchCount}场）`;
     },
     // 当场新建标签文案
     formatNewPlanTagText(plan) {
       const content = plan.planContent || "";
       const summary = content.length > 23 ? content.slice(0, 23) + "…" : content;
-      return `${summary}（${(plan.matchIds || []).length}场）`;
+      const combinationIds = Array.isArray(plan.combinationIds) ? plan.combinationIds : [];
+      const manualCombinations = Array.isArray(plan.manualCombinations) ? plan.manualCombinations : [];
+      const combinationCount = combinationIds.length + manualCombinations.length;
+      return `${summary}（${combinationCount}组）`;
     },
     // 摘要正文（完整展示）
     formatPlanSummaryText(plan) {
@@ -568,7 +372,9 @@ export default {
           planActualOdds: plan.planActualOdds,
           planActualReturn: plan.planActualReturn,
           planRemark: plan.planRemark,
-          matchIds: [...(plan.matchIds || [])],
+          combinationIds: [...(Array.isArray(plan.combinationIds) ? plan.combinationIds : [])],
+          manualCombinations: (Array.isArray(plan.manualCombinations) ? plan.manualCombinations : [])
+            .map((combination) => ({ ...combination })),
         })),
       };
     },

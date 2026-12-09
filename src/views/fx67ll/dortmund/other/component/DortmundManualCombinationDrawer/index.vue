@@ -83,8 +83,8 @@
                 {{ titleReady ? '已命名' : '等待命名' }}
               </b>
             </div>
-            <el-input v-model="form.combinationTitle" class="manual-title-input" clearable
-              :maxlength="limits.combinationTitle" show-word-limit placeholder="例如：多特蒙德大十字黄黑信仰回报组合" />
+            <el-input v-model="form.combinationTitle" class="manual-title-input" :maxlength="limits.combinationTitle"
+              show-word-limit placeholder="例如：多特蒙德大十字黄黑信仰回报组合" />
           </div>
           <div v-else class="manual-view-title">
             <span>组合名称</span>
@@ -235,8 +235,9 @@
                   <b class="manual-status-tip is-linked">任填一项</b>
                 </el-tooltip>
               </span>
-              <el-input :value="form.estimatedReturn" :disabled="!editable" inputmode="decimal" placeholder="如 325.00"
-                @input="handleExpectedInput('estimatedReturn', $event)">
+              <el-input :value="form.estimatedReturn" :disabled="!editable" inputmode="decimal" clearable
+                placeholder="如 325.00" @input="handleExpectedInput('estimatedReturn', $event)"
+                @clear="handleExpectedInput('estimatedReturn', '')">
                 <template slot="append">元</template>
               </el-input>
             </label>
@@ -248,8 +249,9 @@
                   <b class="manual-status-tip is-linked">任填一项</b>
                 </el-tooltip>
               </span>
-              <el-input :value="form.deviationAmount" :disabled="!editable" inputmode="decimal" placeholder="如 225.00"
-                @input="handleExpectedInput('deviationAmount', $event)">
+              <el-input :value="form.deviationAmount" :disabled="!editable" inputmode="decimal" clearable
+                placeholder="如 225.00" @input="handleExpectedInput('deviationAmount', $event)"
+                @clear="handleExpectedInput('deviationAmount', '')">
                 <template slot="append">元</template>
               </el-input>
             </label>
@@ -272,13 +274,13 @@
           </div>
           <transition name="manual-note">
             <div v-if="expectedAutoNote" class="manual-calc-note"><i class="el-icon-magic-stick"></i>{{ expectedAutoNote
-              }}
+            }}
             </div>
           </transition>
         </dortmund-detail-card>
 
         <dortmund-detail-card ref="actualStep" class="manual-stage-card is-actual" title="实际执行" icon="el-icon-coin"
-          tone="green" subtitle="选填；登记本组合的实际执行结果，任意两项填写后自动推算第三项，全部留空表示暂不贡献方案实际汇总">
+          tone="green" subtitle="选填；任意两项填写后自动推算第三项，三项均已填写时修改任一项会联动另一项保持关系一致，全部留空表示暂不贡献方案实际汇总">
           <template slot="extra">
             <span class="manual-status-tip is-optional" :class="{ 'is-ready': actualReady }">
               <i :class="actualReady ? 'el-icon-success' : 'el-icon-plus'"></i>
@@ -296,8 +298,9 @@
                     </b>
                   </el-tooltip>
                 </span>
-                <el-input :value="form[field.key]" :disabled="!editable" inputmode="decimal"
-                  :placeholder="field.placeholder" @input="handleActualInput(field.key, $event)">
+                <el-input :value="form[field.key]" :disabled="!editable" inputmode="decimal" clearable
+                  :placeholder="field.placeholder" @input="handleActualInput(field.key, $event)"
+                  @clear="handleActualInput(field.key, '')">
                   <template slot="append">{{ field.unit }}</template>
                 </el-input>
               </label>
@@ -362,6 +365,8 @@ const ACTUAL_FIELDS = Object.freeze([
   { key: "actualOdds", label: "实际倍率", hint: "实际组合倍率", unit: "倍", placeholder: "如 3.250000", scale: 6 },
   { key: "actualReturn", label: "实际回报", hint: "实际结算返还", unit: "元", placeholder: "如 325.00", scale: 2 },
 ]);
+// 与后端 normalizeManualActualMetrics 保持一致：三项同时存在时按分允许误差校验乘除关系。
+const ACTUAL_RELATION_TOLERANCE = 0.01;
 
 function normalizeText(value) {
   return value === null || value === undefined ? "" : String(value).trim();
@@ -377,6 +382,16 @@ function parseNumber(value) {
 function formatAutoNumber(value, scale) {
   if (!Number.isFinite(value)) return "";
   return Number(value.toFixed(scale)).toString();
+}
+
+function isActualRelationConsistent(principal, odds, actualReturn) {
+  if (principal === null || odds === null || actualReturn === null) {
+    return false;
+  }
+  if (principal <= 0 || odds <= 0) {
+    return false;
+  }
+  return Math.abs(principal * odds - actualReturn) <= ACTUAL_RELATION_TOLERANCE;
 }
 
 export default {
@@ -865,6 +880,30 @@ export default {
       const odds = parseNumber(this.form.actualOdds);
       const actualReturn = parseNumber(this.form.actualReturn);
       const filledCount = [principal, odds, actualReturn].filter((item) => item !== null).length;
+      if (filledCount === ACTUAL_FIELDS.length) {
+        // 回显后三项均已存在时，继续修改任一项必须以当前输入为主，自动修正另一项；
+        // 否则三项关系失配会被后端拒绝，并连带回滚同一次方案保存中的其他修改。
+        if (isActualRelationConsistent(principal, odds, actualReturn)) {
+          return;
+        }
+        if (key === "actualOdds") {
+          if (principal !== null && principal > 0 && odds !== null && odds > 0) {
+            this.form.actualReturn = formatAutoNumber(principal * odds, 2);
+            this.autoActualField = "actualReturn";
+            this.actualAutoNote = "已按修改后的实际倍率与实际本金重算实际回报，保持三项关系一致。";
+          }
+          return;
+        }
+        if (principal !== null && principal > 0 && actualReturn !== null) {
+          const nextOdds = actualReturn / principal;
+          if (nextOdds > 0) {
+            this.form.actualOdds = formatAutoNumber(nextOdds, 6);
+            this.autoActualField = "actualOdds";
+            this.actualAutoNote = "已按修改后的实际本金与实际回报重算实际倍率，保持三项关系一致。";
+          }
+        }
+        return;
+      }
       if (filledCount !== 2) return;
       if (principal !== null && odds !== null) {
         if (odds <= 0) return;
@@ -921,9 +960,9 @@ export default {
     },
     actualFieldTip(fieldKey) {
       if (this.autoActualField === fieldKey) {
-        return "已根据其余两项实际执行结果自动推算；再次手工修改该字段会重新切换自动项";
+        return "已根据其余两项实际执行结果自动推算；再次手工修改该字段时，会继续联动另一项保持关系一致";
       }
-      return "实际执行三项均为选填，任意两项填写后自动推算第三项；全部留空表示暂不贡献方案实际汇总";
+      return "实际执行三项均为选填，任意两项填写后自动推算第三项；三项均已填写时修改任一项会联动另一项保持乘除关系，全部留空表示暂不贡献方案实际汇总";
     },
     deleteCombinationImage(image) {
       return this.isTempImage(image)
@@ -991,6 +1030,14 @@ export default {
           this.$modal.msgWarning("实际回报不能小于 0");
           return false;
         }
+      }
+      const actualPrincipal = parseNumber(this.form.actualPrincipal);
+      const actualOdds = parseNumber(this.form.actualOdds);
+      const actualReturn = parseNumber(this.form.actualReturn);
+      if (actualPrincipal !== null && actualOdds !== null && actualReturn !== null
+        && !isActualRelationConsistent(actualPrincipal, actualOdds, actualReturn)) {
+        this.$modal.msgWarning("实际本金、实际倍率与实际回报之间的关系不一致，请重新核对三项数值");
+        return false;
       }
       return true;
     },

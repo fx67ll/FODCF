@@ -79,7 +79,7 @@
             <dortmund-form-label label="合并后备注" tip="选填；最多1023个字符，首尾空格会自动去除" />
           </span>
           <el-input v-model="mergeRemark" type="textarea" :rows="3" :maxlength="limits.extraRemark" show-word-limit
-            placeholder="请输入合并后新记录的备注，不填写则不保留备注" />
+            clearable placeholder="请输入合并后新记录的备注，不填写则不保留备注" />
         </el-form-item>
       </el-form>
     </div>

@@ -5,8 +5,7 @@
     <template slot="title">
       <div class="list-selector-heading">
         <span class="list-selector-heading-title">{{ title }}</span>
-        <el-tooltip content="开启后，在同一页面再次打开本选择器会保留筛选条件、分页和列表结果；父页面关闭后自动释放。"
-          placement="bottom" :open-delay="250">
+        <el-tooltip content="开启后，在同一页面再次打开本选择器会保留筛选条件、分页和列表结果；父页面关闭后自动释放。" placement="bottom" :open-delay="250">
           <label class="list-selector-retain-control" :class="{ 'is-off': !retainDisplayState }">
             <span>保留上次结果</span>
             <el-switch v-model="retainDisplayState" active-color="#2ecc71" inactive-color="#b9c9c1"
@@ -74,7 +73,8 @@
         <div ref="tableRegion" class="list-selector-table-region">
           <el-table ref="selectorTable" v-loading="loading" :data="rows" :row-key="valueKey" size="small"
             :height="tableHeight" class="list-selector-table" highlight-current-row @row-click="handleRowClick"
-            @row-dblclick="handleRowDoubleClick" @selection-change="handleSelectionChange">
+            :row-class-name="resolveRowClassName" @row-dblclick="handleRowDoubleClick"
+            @selection-change="handleSelectionChange">
             <el-table-column v-if="multiple" type="selection" width="46" align="center" reserve-selection
               :selectable="isRowSelectable" />
             <el-table-column v-else width="46" align="center">
@@ -89,9 +89,18 @@
               :min-width="column.minWidth || 120" align="center" :show-overflow-tooltip="!column.slot"
               :sortable="Boolean(column.sortable)" :sort-method="column.sortMethod">
               <template slot-scope="scope">
+                <el-tooltip v-if="!isRowSelectable(scope.row) && rowSelectableMessage" :content="rowSelectableMessage"
+                  placement="top" popper-class="dortmund-theme-popper">
+                  <span class="list-selector-disabled-cell">
+                    <slot v-if="column.slot" :name="column.slot" :row="scope.row" :value="scope.row[column.prop]" />
+                    <template v-else>{{ formatColumn(column, scope.row) }}</template>
+                  </span>
+                </el-tooltip>
                 <!-- 状态、金额等业务单元格可注入具名插槽，通用选择器仍负责筛选、分页与选中逻辑。 -->
-                <slot v-if="column.slot" :name="column.slot" :row="scope.row" :value="scope.row[column.prop]" />
-                <template v-else>{{ formatColumn(column, scope.row) }}</template>
+                <template v-else>
+                  <slot v-if="column.slot" :name="column.slot" :row="scope.row" :value="scope.row[column.prop]" />
+                  <template v-else>{{ formatColumn(column, scope.row) }}</template>
+                </template>
               </template>
             </el-table-column>
             <el-table-column v-if="showDetail" label="操作" width="68" align="center" fixed="right">
@@ -581,6 +590,10 @@ export default {
         return true;
       }
     },
+    // 业务选择器禁用的候选项统一降低视觉权重并显示禁用光标，确保不可选原因与状态同时可见。
+    resolveRowClassName({ row }) {
+      return this.isRowSelectable(row) ? "" : "is-row-unselectable";
+    },
     notifyRowDisabled() {
       if (this.rowSelectableMessage) {
         this.$modal.msgWarning(this.rowSelectableMessage);
@@ -952,6 +965,23 @@ export default {
 
   ::v-deep .el-table__row {
     cursor: pointer;
+  }
+
+  ::v-deep .el-table__row.is-row-unselectable {
+    cursor: not-allowed;
+    opacity: .62;
+  }
+
+  ::v-deep .el-table__row.is-row-unselectable:hover>td.el-table__cell {
+    background: #f7f9f8;
+  }
+
+  .list-selector-disabled-cell {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 24px;
   }
 
   ::v-deep .el-table__row.current-row>td.el-table__cell {

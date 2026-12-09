@@ -57,11 +57,11 @@
           @selection-change="handleSelectionChange">
           <el-table-column type="selection" width="46" align="center" :selectable="isRowSelectable" />
           <el-table-column label="#" prop="sequence" width="48" align="center" />
-          <el-table-column label="比赛编码" prop="matchCode" min-width="200" show-overflow-tooltip />
+          <el-table-column label="比赛编码" prop="matchCode" min-width="200" show-overflow-tooltip align="center" />
           <el-table-column label="比赛结果" prop="matchResult" width="96" align="center">
             <template slot-scope="scope">{{ formatMatchResult(scope.row.matchResult) }}</template>
           </el-table-column>
-          <el-table-column label="倍率结果" prop="multiplierResult" min-width="140" show-overflow-tooltip>
+          <el-table-column label="倍率结果" prop="multiplierResult" min-width="140" show-overflow-tooltip align="center">
             <template slot-scope="scope">{{ scope.row.multiplierResult || "未登记" }}</template>
           </el-table-column>
           <el-table-column label="倍率记录" width="96" align="center">
@@ -81,10 +81,10 @@
           @selection-change="handleSelectionChange">
           <el-table-column type="selection" width="40" align="center" :selectable="isRowSelectable" />
           <el-table-column label="#" prop="sequence" width="40" align="center" />
-          <el-table-column label="赛季(后端自动解析)" prop="seasonName" min-width="150" show-overflow-tooltip>
+          <el-table-column label="赛季(后端自动解析)" prop="seasonName" min-width="150" show-overflow-tooltip align="center">
             <template slot-scope="scope">{{ scope.row.seasonName || "校验后自动采用" }}</template>
           </el-table-column>
-          <el-table-column label="对阵与球队匹配" min-width="330">
+          <el-table-column label="对阵与球队匹配" min-width="330" class-name="dortmund-long-text-cell" align="left">
             <template slot-scope="scope">
               <div class="match-import-team-cell" :class="teamMatchClass(scope.row, 'home')">
                 <span class="match-import-team-side">主</span>
@@ -127,7 +127,7 @@
             </template>
           </el-table-column>
           <el-table-column label="开球时间" prop="matchTime" width="150" align="center" />
-          <el-table-column label="倍率结果" prop="multiplierResult" min-width="120" show-overflow-tooltip>
+          <el-table-column label="倍率结果" prop="multiplierResult" min-width="120" show-overflow-tooltip align="center">
             <template slot-scope="scope">{{ scope.row.multiplierResult || "未登记" }}</template>
           </el-table-column>
           <el-table-column label="倍率记录" width="80" align="center">
@@ -170,8 +170,8 @@
         <p>{{ formatActionMeta.formatIntro }}</p>
       </div>
       <el-table :data="formatFieldDescriptions" size="mini" border max-height="420" class="json-import-field-table">
-        <el-table-column prop="key" label="字段" width="160" />
-        <el-table-column prop="label" label="业务名称" width="130" />
+        <el-table-column prop="key" label="字段" width="160" align="center" />
+        <el-table-column prop="label" label="业务名称" width="130" align="center" />
         <el-table-column label="必填" width="70" align="center">
           <template slot-scope="scope">
             <el-tag size="mini" :type="scope.row.required ? 'danger' : 'info'" effect="plain">
@@ -179,7 +179,8 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="description" label="说明" min-width="300" />
+        <el-table-column prop="description" label="说明" min-width="300" class-name="dortmund-long-text-cell"
+          align="left" />
       </el-table>
     </dortmund-import-auxiliary-drawer>
 

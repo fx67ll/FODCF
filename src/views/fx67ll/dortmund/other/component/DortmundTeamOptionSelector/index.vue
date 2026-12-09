@@ -1,31 +1,34 @@
 <template>
   <div class="team-option-selector" :class="selectorSizeClass" :style="selectorStyle">
-    <div class="team-option-trigger"
-      :class="{ 'is-disabled': disabled, 'is-empty': !hasValue, 'is-active': drawerVisible }" tabindex="0" role="button"
-      :aria-disabled="disabled" @click="openDrawer" @keyup.enter="openDrawer">
-      <div class="team-option-trigger-value">
-        <template v-if="hasValue">
-          <el-tag v-if="multiple" v-for="item in selectedDisplayOptions" :key="item.value" size="small" closable
-            :type="item.type || 'info'" @close.stop="removeValue(item.value)">
-            {{ item.label }}
-          </el-tag>
-          <span v-else class="team-option-single">{{ selectedDisplayOptions[0].label }}</span>
-        </template>
-        <span v-else class="team-option-placeholder">{{ placeholder }}</span>
+    <el-tooltip :disabled="!hasValue || drawerVisible" :content="selectedTooltip" placement="top"
+      popper-class="dortmund-theme-popper">
+      <div class="team-option-trigger"
+        :class="{ 'is-disabled': disabled, 'is-empty': !hasValue, 'is-active': drawerVisible }" tabindex="0"
+        role="button" :aria-disabled="disabled" @click="openDrawer" @keyup.enter="openDrawer">
+        <div class="team-option-trigger-value">
+          <template v-if="hasValue">
+            <el-tag v-if="multiple" v-for="item in selectedDisplayOptions" :key="item.value" size="small" closable
+              :type="item.type || 'info'" @close.stop="removeValue(item.value)">
+              {{ item.label }}
+            </el-tag>
+            <span v-else class="team-option-single">{{ selectedDisplayOptions[0].label }}</span>
+          </template>
+          <span v-else class="team-option-placeholder">{{ placeholder }}</span>
+        </div>
+        <span v-if="clearable && hasValue" class="team-option-clear" title="清除选择" @click.stop="clearValue">
+          <i class="el-icon-circle-close"></i>
+        </span>
+        <i class="el-icon-arrow-down team-option-arrow"></i>
       </div>
-      <span v-if="clearable && hasValue" class="team-option-clear" title="清除选择" @click.stop="clearValue">
-        <i class="el-icon-circle-close"></i>
-      </span>
-      <i class="el-icon-arrow-down team-option-arrow"></i>
-    </div>
+    </el-tooltip>
 
     <el-drawer :visible.sync="drawerVisible" :title="drawerTitle" :size="drawerSize" direction="rtl" append-to-body
-      custom-class="team-option-drawer dortmund-theme-drawer" destroy-on-close :wrapper-closable="false" @closed="handleDrawerClosed">
+      custom-class="team-option-drawer dortmund-theme-drawer" destroy-on-close :wrapper-closable="false"
+      @closed="handleDrawerClosed">
       <template slot="title">
         <div class="team-option-heading">
           <span class="team-option-heading-title">{{ drawerTitle }}</span>
-          <el-tooltip content="开启后，在同一页面再次打开本选择器会保留搜索关键字和分页；关闭后恢复初始展示。" placement="bottom"
-            :open-delay="250">
+          <el-tooltip content="开启后，在同一页面再次打开本选择器会保留搜索关键字和分页；关闭后恢复初始展示。" placement="bottom" :open-delay="250">
             <label class="team-option-retain-control" :class="{ 'is-off': !retainDisplayState }">
               <span>保留上次结果</span>
               <el-switch v-model="retainDisplayState" active-color="#2ecc71" inactive-color="#b9c9c1"
@@ -88,7 +91,7 @@
                   @change="toggleDraft(scope.row.value)"><span></span></el-radio>
               </template>
             </el-table-column>
-            <el-table-column label="选项" :min-width="optionType === 'country' ? 80 : 150">
+            <el-table-column label="选项" :min-width="optionType === 'country' ? 80 : 150" align="center">
               <template slot-scope="scope">
                 <el-tag v-if="optionType === 'tag'" :type="scope.row.type || 'info'" size="small">
                   {{ scope.row.label }}
@@ -96,7 +99,8 @@
                 <span v-else class="team-option-row-label">{{ scope.row.label }}</span>
               </template>
             </el-table-column>
-            <el-table-column v-if="showTeamNames" label="关联球队" min-width="230" show-overflow-tooltip>
+            <el-table-column v-if="showTeamNames" label="关联球队" min-width="230" show-overflow-tooltip
+              class-name="dortmund-long-text-cell" align="left">
               <template slot-scope="scope">
                 <span v-if="scope.row.teamNames.length" class="team-option-team-names">
                   {{ scope.row.teamNames.join("、") }}
@@ -285,6 +289,9 @@ export default {
     },
     hasValue() {
       return this.selectedDisplayOptions.length > 0;
+    },
+    selectedTooltip() {
+      return this.selectedDisplayOptions.map((item) => item.label).join("、");
     },
     optionLabel() {
       if (this.optionType === "tag") return "球队标签";

@@ -1,8 +1,9 @@
 <template>
   <!-- 增强下拉框组件：支持接口获取数据、本地过滤、回车回调、多选，并支持自定义宽度 -->
-  <el-select v-model="innerValue" :placeholder="placeholder" clearable filterable :filter-method="handleFilter"
-    popper-class="dortmund-theme-popper" @change="handleChange" @keyup.enter.native="handleEnter" ref="selectRef"
-    :style="selectStyle" :disabled="disabled" :multiple="multiple" :collapse-tags="multiple">
+  <el-select v-model="innerValue" :placeholder="placeholder" :clearable="clearable" filterable
+    :filter-method="handleFilter" popper-class="dortmund-theme-popper" @change="handleChange"
+    @keyup.enter.native="handleEnter" ref="selectRef" :style="selectStyle" :disabled="disabled" :multiple="multiple"
+    :collapse-tags="multiple">
     <el-option v-for="item in options" :key="item[valueKey]" :label="item[labelKey]" :value="item[valueKey]" />
   </el-select>
 </template>
@@ -64,6 +65,11 @@ export default {
     disabled: {
       type: Boolean,
       default: false
+    },
+    // 必填场景可关闭清除按钮，避免绕过校验；通用筛选默认保留原有可清除行为
+    clearable: {
+      type: Boolean,
+      default: true
     }
   },
   data() {

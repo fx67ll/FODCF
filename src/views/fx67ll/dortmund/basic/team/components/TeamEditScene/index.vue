@@ -133,7 +133,7 @@
               <template slot="label">
                 <dortmund-form-label label="球队备注" tip="选填；最多1023个字符" />
               </template>
-              <el-input v-model="editForm.teamRemark" type="textarea" :rows="3" :maxlength="limits.teamRemark"
+              <el-input v-model="editForm.teamRemark" type="textarea" :rows="3" :maxlength="limits.teamRemark" clearable
                 show-word-limit placeholder="请输入球队备注内容" />
             </el-form-item>
           </el-col>
@@ -156,9 +156,12 @@
             <el-button type="success" plain size="mini" icon="el-icon-plus" @click="openDraftInfo">新增</el-button>
           </div>
           <el-table :data="newInfoPoints" size="small" empty-text="暂无关联信息点">
-            <el-table-column label="标题" prop="pointTitle" min-width="170" show-overflow-tooltip />
-            <el-table-column label="内容" prop="pointContent" min-width="210" show-overflow-tooltip />
-            <el-table-column label="来源" prop="sourceName" min-width="130" show-overflow-tooltip />
+            <el-table-column label="标题" prop="pointTitle" min-width="170" show-overflow-tooltip
+              class-name="dortmund-long-text-cell" align="left" />
+            <el-table-column label="内容" prop="pointContent" min-width="210" show-overflow-tooltip
+              class-name="dortmund-long-text-cell" align="left" />
+            <el-table-column label="来源" prop="sourceName" min-width="130" show-overflow-tooltip
+              class-name="dortmund-long-text-cell" align="left" />
             <el-table-column label="操作" align="center" class-name="dortmund-action-column" width="90" fixed="right">
               <template slot-scope="scope">
                 <dortmund-action-button label="编辑" icon="el-icon-edit" action="edit"

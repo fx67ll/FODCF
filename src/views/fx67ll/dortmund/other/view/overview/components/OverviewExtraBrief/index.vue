@@ -1,6 +1,6 @@
 <template>
   <!-- 盈亏速览卡：从最近盈亏记录派生累计盈亏/胜率/近十次走势条形（自包含加载，无权限或异常时整体隐藏） -->
-  <div class="overview-extra-brief" v-if="extraBriefReady">
+  <div class="overview-extra-brief" :class="{ 'is-dark-theme': dark }" v-if="extraBriefReady">
     <div class="extra-brief-main">
       <div class="extra-brief-icon">
         <i class="el-icon-coin"></i>
@@ -24,10 +24,18 @@
         </div>
       </div>
       <div class="extra-brief-actions">
-        <el-button size="mini" type="success" plain icon="el-icon-edit"
-          @click="$emit('action', { type: 'extra', extraMode: 'extra' })">记一笔</el-button>
-        <el-button size="mini" type="success" plain icon="el-icon-cpu"
-          @click="$emit('action', { type: 'extra', extraMode: 'simulate' })">去模拟</el-button>
+        <button type="button" class="extra-action is-record"
+          @click="$emit('action', { type: 'extra', extraMode: 'extra' })">
+          <span class="extra-action-icon"><i class="el-icon-edit-outline"></i></span>
+          <span class="extra-action-copy"><strong>记一笔</strong><small>登记真实盈亏</small></span>
+          <i class="el-icon-right extra-action-go"></i>
+        </button>
+        <button type="button" class="extra-action is-simulate"
+          @click="$emit('action', { type: 'extra', extraMode: 'simulate' })">
+          <span class="extra-action-icon"><i class="el-icon-cpu"></i></span>
+          <span class="extra-action-copy"><strong>去模拟</strong><small>验证数值策略</small></span>
+          <i class="el-icon-right extra-action-go"></i>
+        </button>
       </div>
     </div>
     <div class="extra-brief-tip" v-if="extraBriefPartial">记录较多，仅统计最近加载的数据，查看全部请进入盈亏页</div>
@@ -44,6 +52,13 @@ import {
 
 export default {
   name: "OverviewExtraBrief",
+  props: {
+    // 总览页深色主题开关；盈亏语义色保持不变，仅调整表面与辅助文本。
+    dark: {
+      type: Boolean,
+      default: true,
+    },
+  },
   data() {
     return {
       // 盈亏速览数据（异步派生，null表示无权限或异常）
@@ -228,17 +243,152 @@ export default {
 }
 
 .extra-brief-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  width: 252px;
   flex-shrink: 0;
   margin-left: 18px;
+}
+
+.extra-action {
+  --extra-action-accent: #2ecc71;
+  --extra-action-shadow: rgba(46, 204, 113, 0.22);
+
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 8px 9px;
+  overflow: hidden;
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+  background: linear-gradient(135deg, #3bd47d 0%, #21a65d 100%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 11px;
+  box-shadow: 0 7px 16px var(--extra-action-shadow);
+  transition: transform 0.22s ease, box-shadow 0.25s ease, filter 0.22s ease;
+
+  &::before {
+    position: absolute;
+    top: -60%;
+    left: -75%;
+    width: 52%;
+    height: 220%;
+    content: "";
+    background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.32), transparent);
+    transform: rotate(14deg);
+    transition: left 0.46s ease;
+  }
+
+  &.is-simulate {
+    background: linear-gradient(135deg, #6a79e8 0%, #4758c9 100%);
+    --extra-action-accent: #6673df;
+    --extra-action-shadow: rgba(71, 88, 201, 0.24);
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: #fff;
+    outline: none;
+    filter: saturate(1.08) brightness(1.03);
+    box-shadow: 0 10px 22px var(--extra-action-shadow);
+    transform: translateY(-2px);
+
+    &::before {
+      left: 125%;
+    }
+
+    .extra-action-go {
+      opacity: 1;
+      transform: translateX(2px);
+    }
+  }
+
+  &:active {
+    box-shadow: 0 4px 10px var(--extra-action-shadow);
+    transform: translateY(0) scale(0.98);
+    transition-duration: 0.08s;
+  }
+}
+
+.extra-action-icon {
+  display: inline-flex;
+  flex: 0 0 24px;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  font-size: 13px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 7px;
+}
+
+.extra-action-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+
+  strong,
+  small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  strong {
+    font-size: 12px;
+    font-weight: 750;
+    line-height: 1.2;
+  }
+
+  small {
+    font-size: 9px;
+    line-height: 1.25;
+    color: rgba(255, 255, 255, 0.7);
+  }
+}
+
+.extra-action-go {
+  flex: 0 0 auto;
+  font-size: 11px;
+  opacity: 0.55;
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
 .extra-brief-tip {
   margin-top: 12px;
   font-size: 11px;
   color: #a8b5af;
+}
+
+.overview-extra-brief.is-dark-theme {
+  background:
+    radial-gradient(circle at 100% 0, rgba(75, 221, 139, 0.08), transparent 40%),
+    linear-gradient(135deg, rgba(17, 31, 25, 0.96) 0%, rgba(14, 27, 23, 0.94) 100%);
+  border-color: var(--ov-border);
+  box-shadow: var(--ov-shadow);
+
+  .extra-brief-icon {
+    box-shadow: 0 7px 18px rgba(0, 0, 0, 0.24);
+  }
+
+  .extra-brief-label {
+    color: var(--ov-muted);
+  }
+
+  .extra-brief-tip {
+    color: #80988b;
+  }
+
+  .trend-bar.zero {
+    background: #4f6358;
+  }
 }
 
 /* 卡片入场与走势条生长动画 */
@@ -267,10 +417,19 @@ export default {
     align-items: flex-start;
 
     .extra-brief-actions {
-      flex-direction: row;
+      width: 100%;
       margin-top: 14px;
       margin-left: 0;
     }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .extra-action,
+  .extra-action::before,
+  .extra-action-go {
+    transition: none;
   }
 }
 </style>

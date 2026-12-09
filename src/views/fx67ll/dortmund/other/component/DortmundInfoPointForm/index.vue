@@ -58,8 +58,8 @@
             <template slot="label">
               <dortmund-form-label label="信息点内容" tip="必填；当前界面与后端业务限制为最多1023个字符" />
             </template>
-            <el-input v-model="form.pointContent" type="textarea" :rows="4" :maxlength="limits.infoContent" show-word-limit
-              placeholder="请输入客观信息内容" />
+            <el-input v-model="form.pointContent" type="textarea" :rows="4" :maxlength="limits.infoContent"
+              show-word-limit placeholder="请输入客观信息内容" />
           </el-form-item>
         </el-col>
       </el-row>
@@ -76,7 +76,17 @@
             <template slot="label">
               <dortmund-form-label label="信息来源名称" tip="必填；1-233个字符" />
             </template>
-            <el-input v-model="form.sourceName" :maxlength="limits.infoSourceName" show-word-limit placeholder="请输入信息来源名称" />
+            <el-input v-model="form.sourceName" :maxlength="limits.infoSourceName" show-word-limit
+              placeholder="请输入信息来源名称" />
+          </el-form-item>
+        </el-col>
+        <el-col :xs="24" :md="showAdvanced ? 12 : 24">
+          <el-form-item prop="collectTime">
+            <template slot="label">
+              <dortmund-form-label label="信息采集时间" tip="必填；格式yyyy-MM-dd HH:mm:ss" />
+            </template>
+            <el-date-picker v-model="form.collectTime" type="datetime" popper-class="dortmund-theme-popper"
+              value-format="yyyy-MM-dd HH:mm:ss" style="width: 100%" placeholder="请选择信息采集时间" />
           </el-form-item>
         </el-col>
         <el-col :xs="24" :md="12">
@@ -84,7 +94,8 @@
             <template slot="label">
               <dortmund-form-label label="信息来源地址" tip="选填；最多1023个字符，建议填写完整URL" />
             </template>
-            <el-input v-model="form.sourceUrl" :maxlength="limits.infoSourceUrl" show-word-limit placeholder="请输入信息来源地址" />
+            <el-input v-model="form.sourceUrl" :maxlength="limits.infoSourceUrl" show-word-limit clearable
+              placeholder="请输入信息来源地址" />
           </el-form-item>
         </el-col>
         <el-col v-if="showAdvanced" :xs="24" :md="12">
@@ -95,15 +106,6 @@
             <el-date-picker clearable v-model="form.sourcePublishTime" type="datetime"
               popper-class="dortmund-theme-popper" value-format="yyyy-MM-dd HH:mm:ss" style="width: 100%"
               placeholder="请选择来源发布时间" />
-          </el-form-item>
-        </el-col>
-        <el-col :xs="24" :md="showAdvanced ? 12 : 24">
-          <el-form-item prop="collectTime">
-            <template slot="label">
-              <dortmund-form-label label="信息采集时间" tip="必填；格式yyyy-MM-dd HH:mm:ss" />
-            </template>
-            <el-date-picker clearable v-model="form.collectTime" type="datetime" popper-class="dortmund-theme-popper"
-              value-format="yyyy-MM-dd HH:mm:ss" style="width: 100%" placeholder="请选择信息采集时间" />
           </el-form-item>
         </el-col>
         <el-col v-if="showAdvanced" :span="24">
@@ -149,8 +151,8 @@
             <template slot="label">
               <dortmund-form-label label="备注" tip="选填；最多1023个字符" />
             </template>
-            <el-input v-model="form.pointRemark" type="textarea" :rows="2" :maxlength="limits.infoRemark" show-word-limit
-              placeholder="请输入备注" />
+            <el-input v-model="form.pointRemark" type="textarea" :rows="2" :maxlength="limits.infoRemark" clearable
+              show-word-limit placeholder="请输入备注" />
           </el-form-item>
         </el-col>
       </el-row>

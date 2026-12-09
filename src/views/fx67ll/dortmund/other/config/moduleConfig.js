@@ -273,6 +273,68 @@ export const DORTMUND_OBJECTIVE_LIMITS = Object.freeze({
 });
 
 /**
+ * 回报组合分析常用补充目标。
+ * 仅作为前端快捷填充文本，不替代后端预定义约束，也不进入固定目标列表；
+ * 文案聚焦比赛层面与组合结构，避免复述金额、倍率和后端复算规则。
+ */
+export const DORTMUND_SUPPLEMENTARY_OBJECTIVE_PRESETS = Object.freeze([
+  {
+    id: "gpt-analysis",
+    label: "GPT 优先",
+    icon: "el-icon-cpu",
+    text: "优先使用 GPT 分析，优先使用 OpenAI GPT-5 及更新模型完成证据检索与分析任务。",
+  },
+  {
+    id: "home-edge",
+    label: "主场优势",
+    icon: "el-icon-office-building",
+    text: "优先选择主场优势明确、近期主场表现稳定的比赛，并核验主场战绩与赛程强度。",
+  },
+  {
+    id: "stable-form",
+    label: "状态稳定",
+    icon: "el-icon-data-line",
+    text: "优先保留近期状态波动较小、阵容与轮换信息相对清晰的球队。",
+  },
+  {
+    id: "spread-leagues",
+    label: "分散联赛",
+    icon: "el-icon-map-location",
+    text: "覆盖不同联赛与开球时段，降低单一赛事集中带来的联动风险。",
+  },
+  {
+    id: "compact-combination",
+    label: "精简场次",
+    icon: "el-icon-connection",
+    text: "组合场次优先控制在2至4场，避免为追求结构复杂度而过度串联。",
+  },
+  {
+    id: "avoid-uncertain",
+    label: "规避不确定",
+    icon: "el-icon-warning-outline",
+    text: "规避伤停、轮换或赛程密集等关键信息不明确且难以交叉印证的比赛。",
+  },
+  {
+    id: "rest-advantage",
+    label: "休息优势",
+    icon: "el-icon-time",
+    text: "优先考虑休息时间充足、连续作战压力较小的球队与比赛时段。",
+  },
+  {
+    id: "market-consistency",
+    label: "区间合理",
+    icon: "el-icon-aim",
+    text: "避免选择明显偏离近期市场区间且缺乏事实支撑的选项，优先保留口径稳定的组合。",
+  },
+  {
+    id: "low-volatility",
+    label: "低波动优先",
+    icon: "el-icon-circle-check",
+    text: "保留证据链完整、风险暴露较低且选择逻辑相互独立的稳定候选。",
+  },
+]);
+
+/**
  * 回报组合预定义业务目标基线。
  * 运行时优先使用后端 `/dortmund/return/business-objectives` 返回的权威内容；
  * 本数组仅用于接口异常或返回空值时兜底，文案须与后端
@@ -1507,6 +1569,7 @@ export const DORTMUND_TIMINGS = Object.freeze({
   extraMoneyDebounceMs: 444,
   versionInvalidateCountdownSeconds: 5,
   countdownTickMs: 1000,
+  overviewInsightRefreshMs: 30000,
 });
 
 /**

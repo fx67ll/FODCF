@@ -1,10 +1,12 @@
 <template>
   <div class="dortmund-combination-selector">
     <list-selector-modal :visible.sync="dialogVisible" title="选择关联回报组合" :api-func="loadCombinations"
-      :query-params="queryParams" :columns="columns" :search-fields="searchFields" :selected-items="selectedItems"
+      :query-params="queryParams" :columns="baseColumns" :search-fields="searchFields" :selected-items="selectedItems"
       value-key="combinationId" label-key="combinationTitle" :label-formatter="formatCombinationLabel"
       :multiple="multiple" :page-size="pageSize" :page-sizes="pageSizes" show-detail :shifted="combinationDetailVisible"
-      drawer-width="1120px" auto-query pagination-popper-class="dortmund-theme-popper" @detail="openCombinationDetail"
+      drawer-width="1120px" auto-query pagination-popper-class="dortmund-theme-popper"
+      :row-selectable="isCombinationSelectable"
+      :row-selectable-message="disablePlanLinked ? '该回报组合已被其他方案引用，不能重复选择' : ''" @detail="openCombinationDetail"
       @confirm="$emit('confirm', $event)">
       <template v-slot:deviationAmount="{ row }">
         <span :class="['combination-deviation', deviationTone(row.deviationAmount)]">
@@ -61,6 +63,16 @@ export default {
       type: Boolean,
       default: false,
     },
+    // 方案编写页开启：已被其他方案占用的组合直接禁用，并通过悬浮提示说明原因。
+    disablePlanLinked: {
+      type: Boolean,
+      default: false,
+    },
+    // 当前方案的编号从占用判断中排除，编辑时仍可保留自身已关联组合。
+    excludePlanId: {
+      type: [Number, String],
+      default: null,
+    },
   },
   data() {
     return {
@@ -69,7 +81,7 @@ export default {
       combinationDetailVisible: false,
       selectedDetailCombinationId: null,
       selectedDetailCombination: {},
-      columns: [
+      baseColumns: [
         { label: "回报组合标题", prop: "combinationTitle", minWidth: 230 },
         { label: "场次", prop: "matchCount", minWidth: 80 },
         {
@@ -88,25 +100,42 @@ export default {
           formatter: (row) => this.parseTime(row.createTime, "{y}-{m}-{d} {h}:{i}:{s}") || "-",
         },
       ],
-      searchFields: [
-        {
-          key: "keyword",
-          label: "搜索组合",
-          placeholder: "请输入组合标题或编码",
-        },
-        {
-          key: "createTimeRange",
-          label: "创建时间",
-          type: "datetimerange",
-          rangeKeys: ["beginCreateTime", "endCreateTime"],
-          defaultValueFactory: () => this.buildDefaultCreateTimeRange(),
-          startPlaceholder: "开始时间",
-          endPlaceholder: "结束时间",
-        },
-      ],
     };
   },
   computed: {
+    // 方案编写页以可选状态替代标题搜索，默认仅展示未被其他方案占用的组合。
+    searchFields() {
+      const fields = [];
+      if (this.disablePlanLinked) {
+        fields.push({
+          key: "availabilityStatus",
+          label: "可选状态",
+          type: "select",
+          placeholder: "全部状态",
+          defaultValue: "AVAILABLE",
+          options: [
+            { label: "可选", value: "AVAILABLE" },
+            { label: "不可选", value: "UNAVAILABLE" },
+          ],
+        });
+      } else {
+        fields.push({
+          key: "keyword",
+          label: "搜索组合",
+          placeholder: "请输入组合标题或编码",
+        });
+      }
+      fields.push({
+        key: "createTimeRange",
+        label: "创建时间",
+        type: "datetimerange",
+        rangeKeys: ["beginCreateTime", "endCreateTime"],
+        defaultValueFactory: () => this.buildDefaultCreateTimeRange(),
+        startPlaceholder: "开始时间",
+        endPlaceholder: "结束时间",
+      });
+      return fields;
+    },
     dialogVisible: {
       get() {
         return this.visible;
@@ -136,6 +165,8 @@ export default {
         endCreateTime: query.endCreateTime,
         sortField: "createTime",
         sortOrder: "desc",
+        excludePlanId: this.disablePlanLinked ? this.excludePlanId : null,
+        planLinked: this.resolvePlanLinkedFilter(query.availabilityStatus),
       }).then((response) => {
         return {
           rows: (response && response.rows) || [],
@@ -145,6 +176,22 @@ export default {
     },
     formatCombinationLabel(row) {
       return `${row.combinationTitle || row.combinationCode}（回报 ${row.estimatedReturn || 0}）`;
+    },
+    // 可选状态仅在方案引用校验开启时转换为后端占用过滤；清空后不传值，展示全部记录。
+    resolvePlanLinkedFilter(status) {
+      if (!this.disablePlanLinked || !status) {
+        return null;
+      }
+      if (status === "AVAILABLE") {
+        return false;
+      }
+      if (status === "UNAVAILABLE") {
+        return true;
+      }
+      return null;
+    },
+    isCombinationSelectable(row) {
+      return !this.disablePlanLinked || !Boolean(row && row.planLinked);
     },
     formatMoneyDisplay(value) {
       return formatMoneyDisplay(value);

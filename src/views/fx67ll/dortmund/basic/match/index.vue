@@ -5,38 +5,119 @@
 
       <!-- 总览列表场景 -->
       <div key="list" v-if="pageScene === 'list'">
-        <transition name="dl-filter">
-          <el-form class="dl-filter" :model="queryParams" ref="queryForm" size="small" :inline="true"
-            v-show="showSearch" label-width="68px">
-            <el-form-item label="比赛球队" prop="teamName" v-if="isMoreQuery">
+        <!-- 比赛时间不再使用日期范围控件，改由按天、按周和开赛状态组合的快捷标签筛选。 -->
+        <transition name="filter-mode-switch" mode="out-in">
+          <section v-if="!isMoreQuery && showSearch" key="quick" class="match-quick-filter"
+            :class="{ 'is-collapsed': quickFilterCollapsed }" aria-label="比赛快捷筛选">
+            <div class="quick-filter-head">
+              <div class="quick-filter-title">
+                <span class="quick-filter-icon"><i class="el-icon-football"></i></span>
+                <span class="quick-filter-copy">
+                  <strong>快捷筛选</strong>
+                  <small>赛程窗口取交集，开赛状态与窗口同时生效</small>
+                </span>
+              </div>
+              <div class="quick-filter-actions">
+                <transition name="quick-count">
+                  <span v-if="selectedQuickFilterCount" class="quick-filter-count">
+                    已选 <strong>{{ selectedQuickFilterCount }}</strong> 项
+                  </span>
+                </transition>
+                <button type="button" class="quick-filter-collapse" :aria-expanded="!quickFilterCollapsed"
+                  :title="quickFilterCollapsed ? '展开快捷筛选' : '收起快捷筛选'"
+                  @click="quickFilterCollapsed = !quickFilterCollapsed">
+                  <i :class="quickFilterCollapsed ? 'el-icon-arrow-down' : 'el-icon-arrow-up'"></i>
+                  <span>{{ quickFilterCollapsed ? '展开' : '收起' }}</span>
+                </button>
+              </div>
+            </div>
+            <el-collapse-transition>
+              <div v-show="!quickFilterCollapsed" class="quick-filter-content">
+                <div class="quick-filter-groups">
+                  <div v-for="group in quickFilterGroups" :key="group.key" class="quick-filter-group">
+                    <span class="quick-filter-group-label">{{ group.label }}</span>
+                    <div class="quick-filter-tags">
+                      <button v-for="tag in group.tags" :key="tag.key" type="button" class="quick-filter-tag"
+                        :class="{ 'is-active': isQuickFilterActive(tag.key) }"
+                        :aria-pressed="isQuickFilterActive(tag.key)" :title="tag.title"
+                        @click="toggleQuickFilter(tag.key)">
+                        <i :class="tag.icon"></i>
+                        <span class="quick-filter-tag-label">{{ tag.label }}</span>
+                        <em>{{ tag.hint }}</em>
+                        <i class="el-icon-check quick-filter-check"></i>
+                      </button>
+                    </div>
+                  </div>
+                  <!-- 赛果范围改为单选快捷标签，与赛程窗口、开赛状态共同组成默认快捷筛选。 -->
+                  <div class="quick-filter-group quick-result-group">
+                    <span class="quick-filter-group-label">赛果范围</span>
+                    <div class="quick-filter-tags">
+                      <button v-for="option in resultScopeOptions" :key="option.value || 'ALL'" type="button"
+                        class="quick-filter-tag quick-result-tag" :class="{ 'is-active': resultScope === option.value }"
+                        :aria-pressed="resultScope === option.value" :title="option.title"
+                        @click="handleResultScopeChange(option.value)">
+                        <i :class="option.icon"></i>
+                        <span class="quick-filter-tag-label">{{ option.label }}</span>
+                        <em>{{ option.hint }}</em>
+                        <i class="el-icon-check quick-filter-check"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <transition name="quick-range">
+                  <div class="quick-filter-range" :class="{ 'is-conflict': quickFilterRange.impossible }">
+                    <i :class="quickFilterRange.impossible ? 'el-icon-warning-outline' : 'el-icon-time'"></i>
+                    <span v-if="quickFilterRange.impossible">所选赛程窗口与开赛状态没有交集，列表将保持为空</span>
+                    <template v-else-if="selectedQuickFilters.length">
+                      <span>生效区间</span>
+                      <strong>{{ quickFilterWindowText }}</strong>
+                    </template>
+                    <span v-else>未选择快捷标签，将按其余筛选条件查询全部比赛时间</span>
+                  </div>
+                </transition>
+              </div>
+            </el-collapse-transition>
+            <!-- 快捷模式的搜索与重置固定在面板内，避免与高级筛选控件混用。 -->
+            <div class="quick-filter-footer">
+              <div class="quick-filter-footer-actions">
+                <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
+                <el-button type="success" icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
+                <el-button v-if="isResetStatus" type="warning" icon="el-icon-scissors" size="mini"
+                  @click="handleViewValidData">只看有效数据</el-button>
+                <el-button type="success" class="dl-more-btn" icon="el-icon-zoom-in" size="mini"
+                  @click="handleAdvancedQuery">使用高级搜索</el-button>
+              </div>
+              <span class="quick-filter-footer-hint">
+                <i class="el-icon-info"></i>
+                快捷条件之间按交集生效，切换高级筛选不会带入当前快捷条件
+              </span>
+            </div>
+          </section>
+
+          <el-form v-else-if="showSearch" key="advanced" class="dl-filter match-advanced-filter" :model="queryParams"
+            ref="queryForm" size="small" :inline="true" label-width="68px">
+            <el-form-item label="比赛球队" prop="teamName">
               <el-input v-model="queryParams.teamName" placeholder="请输入主队或客队名称" clearable @input="handleFilterInput"
                 @keyup.enter.native="handleQuery" />
             </el-form-item>
-            <el-form-item label="主队名称" prop="homeTeamName" v-if="isMoreQuery">
+            <el-form-item label="主队名称" prop="homeTeamName">
               <el-input v-model="queryParams.homeTeamName" placeholder="请输入主队名称" clearable @input="handleFilterInput"
                 @keyup.enter.native="handleQuery" />
             </el-form-item>
-            <el-form-item label="球队主场" prop="matchVenue" v-if="isMoreQuery">
+            <el-form-item label="球队主场" prop="matchVenue">
               <dortmund-team-option-selector v-model="queryParams.matchVenue" option-type="venue" :multiple="false"
                 :allow-create="false" clearable size="small" width="220px" placeholder="请选择球队主场"
                 @change="handleFilterChange" />
             </el-form-item>
-            <el-form-item label="客队名称" prop="awayTeamName" v-if="isMoreQuery">
+            <el-form-item label="客队名称" prop="awayTeamName">
               <el-input v-model="queryParams.awayTeamName" placeholder="请输入客队名称" clearable @input="handleFilterInput"
                 @keyup.enter.native="handleQuery" />
             </el-form-item>
-            <el-form-item label="比赛编码" prop="matchCode" v-if="isMoreQuery">
+            <el-form-item label="比赛编码" prop="matchCode">
               <el-input v-model="queryParams.matchCode" placeholder="请输入比赛编码" clearable @input="handleFilterInput"
                 @keyup.enter.native="handleQuery" />
             </el-form-item>
-            <el-form-item label="赛果范围" prop="resultScope" v-if="!isMoreQuery">
-              <el-select v-model="resultScope" class="match-result-scope-select" placeholder="请选择赛果范围" clearable
-                popper-class="dortmund-theme-popper" @change="handleResultScopeChange">
-                <el-option v-for="option in resultScopeOptions" :key="option.value" :label="option.label"
-                  :value="option.value" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="比赛结果" prop="matchResult" v-if="isMoreQuery">
+            <el-form-item label="比赛结果" prop="matchResult">
               <el-select v-model="queryParams.matchResult" style="width: 100%" placeholder="请选择比赛结果" clearable
                 popper-class="dortmund-theme-popper" @change="handleAdvancedResultFilterChange">
                 <el-option v-for="dict in dict.type.fx67ll_match_result" :key="dict.value" :label="dict.label"
@@ -44,7 +125,7 @@
                 <el-option label="未登记" :value="DORTMUND_FILTER_UNREGISTERED_VALUE" />
               </el-select>
             </el-form-item>
-            <el-form-item label="倍率赛果" prop="oddsResultFilters" v-if="isMoreQuery">
+            <el-form-item label="倍率赛果" prop="oddsResultFilters">
               <el-select v-model="queryParams.oddsResultFilters" multiple collapse-tags clearable style="width: 100%"
                 placeholder="请选择倍率赛果" popper-class="dortmund-theme-popper" @change="handleAdvancedResultFilterChange">
                 <el-option v-for="dict in dict.type.fx67ll_dortmund_odds_type" :key="dict.value" :label="dict.label"
@@ -52,40 +133,33 @@
                 <el-option label="未登记" :value="DORTMUND_FILTER_UNREGISTERED_VALUE" />
               </el-select>
             </el-form-item>
-            <el-form-item label="比赛状态" prop="matchStatus" v-if="isMoreQuery">
+            <el-form-item label="比赛状态" prop="matchStatus">
               <el-select v-model="queryParams.matchStatus" style="width: 100%" placeholder="请选择比赛状态" clearable
                 popper-class="dortmund-theme-popper" @change="handleFilterChange" @keyup.enter.native="handleQuery">
                 <el-option v-for="dict in dict.type.sys_notice_status" :key="dict.value" :label="dict.label"
                   :value="dict.value"></el-option>
               </el-select>
             </el-form-item>
-            <el-form-item label="所属赛季" prop="seasonId" v-if="isMoreQuery">
-              <dortmund-season-select ref="seasonSelect" v-model="queryParams.seasonId" :enter-callback="handleQuery"
-                @change="handleFilterChange" />
+            <el-form-item label="所属赛季" prop="seasonId">
+              <dortmund-season-select ref="seasonSelect" v-model="queryParams.seasonId" clearable
+                :enter-callback="handleQuery" @change="handleFilterChange" />
             </el-form-item>
-            <el-form-item label="创建时间" v-if="isMoreQuery">
+            <el-form-item label="创建时间">
               <el-date-picker v-model="daterangeCreateTime" style="width: 360px" value-format="yyyy-MM-dd HH:mm:ss"
                 popper-class="dortmund-theme-popper" type="datetimerange" range-separator="-" start-placeholder="开始时间"
                 end-placeholder="结束时间" clearable @change="handleFilterChange"></el-date-picker>
             </el-form-item>
-            <el-form-item label="更新时间" v-if="isMoreQuery">
+            <el-form-item label="更新时间">
               <el-date-picker v-model="daterangeUpdateTime" style="width: 360px" value-format="yyyy-MM-dd HH:mm:ss"
-                popper-class="dortmund-theme-popper" type="datetimerange" range-separator="-" start-placeholder="开始时间"
-                end-placeholder="结束时间" clearable @change="handleFilterChange"></el-date-picker>
-            </el-form-item>
-            <el-form-item label="比赛时间" prop="matchTime">
-              <el-date-picker v-model="daterangeMatchTime" style="width: 360px" value-format="yyyy-MM-dd HH:mm:ss"
                 popper-class="dortmund-theme-popper" type="datetimerange" range-separator="-" start-placeholder="开始时间"
                 end-placeholder="结束时间" clearable @change="handleFilterChange"></el-date-picker>
             </el-form-item>
             <el-form-item>
               <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
-              <el-button type="success" icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
-              <el-button v-if="isResetStatus" type="warning" icon="el-icon-scissors" size="mini"
-                @click="handleViewValidData">只看有效数据</el-button>
-              <el-button type="success" class="dl-more-btn" :icon="isMoreQuery ? 'el-icon-zoom-out' : 'el-icon-zoom-in'"
-                size="mini" @click="handleMoreQuery">
-                {{ isMoreQuery ? "关闭高级搜索" : "使用高级搜索" }}
+              <el-button type="success" icon="el-icon-refresh" size="mini" @click="resetAdvancedQuery">重置</el-button>
+              <el-button type="success" class="dl-more-btn" icon="el-icon-zoom-out" size="mini"
+                @click="handleQuickQuery">
+                关闭高级搜索
               </el-button>
             </el-form-item>
           </el-form>
@@ -112,8 +186,8 @@
           <div class="dl-toolbar-side">
             <right-toolbar :showSearch.sync="showSearch" @queryTable="getList">
               <template slot="after-refresh">
-                <el-tooltip v-if="canImportMatchResult"
-                  :content="ids.length > 1 ? '复制赛果导入 AI 提示词' : '请至少选择两条比赛记录'" placement="top">
+                <el-tooltip v-if="canImportMatchResult" :content="ids.length > 1 ? '复制赛果导入 AI 提示词' : '请至少选择两条比赛记录'"
+                  placement="top">
                   <span class="dl-toolbar-copy">
                     <el-button size="mini" circle icon="el-icon-copy-document" :disabled="ids.length < 2"
                       :class="{ 'is-ready': ids.length > 1 }" @click="copyMatchResultPrompt" />
@@ -179,8 +253,8 @@
                 <dict-tag :options="dict.type.sys_notice_status" :value="scope.row.matchStatus" />
               </template>
             </el-table-column>
-            <el-table-column label="比赛备注" align="center" prop="matchRemark" min-width="200"
-              :show-overflow-tooltip="true" />
+            <el-table-column label="比赛备注" align="left" prop="matchRemark" min-width="200" :show-overflow-tooltip="true"
+              class-name="dortmund-long-text-cell" />
             <el-table-column label="记录创建者" align="center" prop="createBy" min-width="100" show-overflow-tooltip>
               <template slot-scope="scope">{{ formatAuditActor(scope.row.createBy) }}</template>
             </el-table-column>
@@ -432,25 +506,70 @@ export default {
       return [this.adoptedCombinationMatch.homeTeamName, this.adoptedCombinationMatch.awayTeamName]
         .filter(Boolean).join(" vs ");
     },
-    // 快捷赛果范围与高级赛果条件互斥；导出复用同一份请求参数，避免导出结果和列表口径不一致。
+    // 快捷标签统一按 AND 取交集；同组窗口取最大起点、最小终点，开赛状态再收窄边界。
+    quickFilterRange() {
+      return this.resolveQuickFilterRange(new Date(this.quickFilterNow));
+    },
+    // 已选统计同时覆盖赛程窗口、开赛状态与单选赛果范围，避免范围条件被漏计。
+    selectedQuickFilterCount() {
+      return this.selectedQuickFilters.length + (this.resultScope ? 1 : 0);
+    },
+    quickFilterWindowText() {
+      if (this.quickFilterRange.impossible) {
+        return "当前选择没有可查询的交集";
+      }
+      if (!this.selectedQuickFilters.length) {
+        return "全部比赛时间";
+      }
+      return `${this.quickFilterRange.displayStart || "不限起点"} → ${this.quickFilterRange.displayEnd || "不限终点"}`;
+    },
+    // 快捷与高级筛选使用各自独立的条件口径；导出复用当前模式参数，避免导出结果和列表不一致。
     matchRequestParams() {
       const params = {
         ...this.queryParams,
         oddsResultFilters: [...(this.queryParams.oddsResultFilters || [])],
         pendingRegistration: null,
+        registeredOnly: null,
       };
+      if (this.isMoreQuery) {
+        // 高级筛选只提交表单内可见条件，不夹带隐藏的快捷时间窗口与快捷赛果范围。
+        params.beginMatchTime = this.queryParams.beginMatchTime || null;
+        params.endMatchTime = this.queryParams.endMatchTime || null;
+        return params;
+      }
+      // 快捷筛选只提交快捷标签条件，清空高级表单中当前不可见的字段。
+      [
+        "matchCode",
+        "teamName",
+        "homeTeamName",
+        "awayTeamName",
+        "matchVenue",
+        "matchStatus",
+        "seasonId",
+      ].forEach(field => {
+        params[field] = null;
+      });
+      params.beginCreateTime = null;
+      params.endCreateTime = null;
+      params.beginUpdateTime = null;
+      params.endUpdateTime = null;
+      // 快捷标签的生效区间由当前选择实时计算，并统一用于列表与导出。
+      params.beginMatchTime = this.quickFilterRange.impossible
+        ? "1970-01-01 00:00:00"
+        : this.quickFilterRange.start;
+      params.endMatchTime = this.quickFilterRange.impossible
+        ? "1970-01-01 00:00:00"
+        : this.quickFilterRange.end;
       params.matchResult = null;
       params.oddsResultFilters = [];
       if (this.resultScope === "PENDING") {
         params.pendingRegistration = true;
+      } else if (this.resultScope === "REGISTERED") {
+        params.registeredOnly = true;
       } else if (this.resultScope === "MATCH_U") {
         params.matchResult = DORTMUND_FILTER_UNREGISTERED_VALUE;
       } else if (this.resultScope === "ODDS_U") {
         params.oddsResultFilters = [DORTMUND_FILTER_UNREGISTERED_VALUE];
-      } else {
-        // 空值表示不限赛果；只有高级搜索显式选择了赛果条件时才提交对应字段。
-        params.matchResult = this.queryParams.matchResult || null;
-        params.oddsResultFilters = [...(this.queryParams.oddsResultFilters || [])];
       }
       return params;
     },
@@ -483,16 +602,44 @@ export default {
       daterangeCreateTime: [],
       // 更新时间范围
       daterangeUpdateTime: [],
-      // 比赛时间范围
-      daterangeMatchTime: [],
+      // 比赛时间快捷标签；同一组内按 AND 交集计算查询窗口。
+      selectedQuickFilters: ["TODAY"],
+      // 快捷筛选内容区可收起，保留标题、已选计数与操作按钮，给列表让出垂直空间。
+      quickFilterCollapsed: false,
+      // 查询发起时刷新时间基准，避免页面长时间停留后开赛状态边界过期。
+      quickFilterNow: Date.now(),
+      quickFilterGroups: [
+        {
+          key: "window",
+          label: "赛程窗口",
+          tags: [
+            { key: "TODAY", label: "今天", hint: "10:23 起", icon: "el-icon-sunny", title: "今天 10:23 至次日 06:00 前" },
+            { key: "TOMORROW", label: "明天", hint: "10:23 起", icon: "el-icon-sunrise", title: "明天 10:23 至后天 06:00 前" },
+            { key: "AFTER_TOMORROW", label: "后天", hint: "10:23 起", icon: "el-icon-d-arrow-right", title: "后天 10:23 至大后天 06:00 前" },
+            { key: "WEEKEND", label: "本周末", hint: "周六 00:00 起", icon: "el-icon-star-off", title: "本周六 00:00 至下周一 06:00 前" },
+            { key: "WEEK", label: "本周", hint: "周一 00:00 起", icon: "el-icon-date", title: "本周一 00:00 至下周一 06:00 前" },
+          ],
+        },
+        {
+          key: "state",
+          label: "开赛状态",
+          tags: [
+            { key: "NOT_STARTED", label: "未开赛", hint: "当前时间之后", icon: "el-icon-timer", title: "比赛时间晚于当前时间" },
+            { key: "STARTED", label: "已开赛", hint: "当前时间之前", icon: "el-icon-video-play", title: "比赛时间早于当前时间" },
+            { key: "BEFORE_ONE_HOUR", label: "开赛一小时之前", hint: "距开赛超过 1 小时", icon: "el-icon-alarm-clock", title: "比赛时间晚于当前时间一小时，仍在开赛前一小时以上" },
+          ],
+        },
+      ],
       // 是否使用高级搜索
       isMoreQuery: false,
       // 基础搜索的快捷赛果范围，默认与移动端保持一致，只展示待补录记录。
       resultScope: "PENDING",
       resultScopeOptions: [
-        { label: "待补录", value: "PENDING" },
-        { label: "比赛结果未登记", value: "MATCH_U" },
-        { label: "倍率赛果未登记", value: "ODDS_U" },
+        { label: "不限赛果", value: "", hint: "全部记录", icon: "el-icon-collection", title: "不限制比赛结果与倍率赛果" },
+        { label: "已登记", value: "REGISTERED", hint: "任一结果已登记", icon: "el-icon-circle-check", title: "比赛结果或倍率赛果至少一项已登记" },
+        { label: "待补录", value: "PENDING", hint: "任一结果缺失", icon: "el-icon-edit-outline", title: "比赛结果或倍率赛果任一未登记" },
+        { label: "比赛结果未登记", value: "MATCH_U", hint: "仅比赛结果", icon: "el-icon-warning-outline", title: "仅筛选比赛结果未登记的比赛" },
+        { label: "倍率赛果未登记", value: "ODDS_U", hint: "仅倍率赛果", icon: "el-icon-s-operation", title: "仅筛选倍率赛果未登记的比赛" },
       ],
       // 重置后显示“只看有效数据”快捷入口；点击恢复默认未来赛程后隐藏。
       isResetStatus: false,
@@ -546,14 +693,86 @@ export default {
     };
   },
   created() {
-    // 初次进入展示当前时间前 7 天至当前时间的赛程，并保持默认待补录口径。
-    this.daterangeMatchTime = this.buildValidMatchTimeRange();
+    // 初次进入使用“今天”跨夜窗口，并保持默认待补录口径。
     this.getList();
   },
   methods: {
     // 空用户名来自第三方导入或历史数据，统一标注来源，避免列表审计列为空。
     formatAuditActor(value) {
       return formatAuditActor(value);
+    },
+    padQuickDatePart(value) {
+      return String(value).padStart(2, "0");
+    },
+    formatQuickDateTime(date) {
+      const datePart = [date.getFullYear(), this.padQuickDatePart(date.getMonth() + 1), this.padQuickDatePart(date.getDate())].join("-");
+      const timePart = [this.padQuickDatePart(date.getHours()), this.padQuickDatePart(date.getMinutes()), this.padQuickDatePart(date.getSeconds())].join(":");
+      return `${datePart} ${timePart}`;
+    },
+    buildQuickDate(now, dayOffset, hours, minutes, seconds) {
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, hours, minutes, seconds, 0);
+    },
+    // 将标签展开为半开感明确的闭区间：结束统一落在 05:59:59，表达“次日 06:00 前”。
+    resolveQuickFilterRange(now) {
+      const format = value => this.formatQuickDateTime(value);
+      const weekday = now.getDay() || 7;
+      const mondayOffset = 1 - weekday;
+      const windows = {
+        TODAY: [this.buildQuickDate(now, 0, 10, 23, 0), this.buildQuickDate(now, 1, 5, 59, 59)],
+        TOMORROW: [this.buildQuickDate(now, 1, 10, 23, 0), this.buildQuickDate(now, 2, 5, 59, 59)],
+        AFTER_TOMORROW: [this.buildQuickDate(now, 2, 10, 23, 0), this.buildQuickDate(now, 3, 5, 59, 59)],
+        WEEKEND: [this.buildQuickDate(now, mondayOffset + 5, 0, 0, 0), this.buildQuickDate(now, mondayOffset + 7, 5, 59, 59)],
+        WEEK: [this.buildQuickDate(now, mondayOffset, 0, 0, 0), this.buildQuickDate(now, mondayOffset + 7, 5, 59, 59)],
+      };
+      const selected = new Set(this.selectedQuickFilters);
+      let start = null;
+      let end = null;
+      Object.keys(windows).forEach(key => {
+        if (!selected.has(key)) {
+          return;
+        }
+        const [windowStart, windowEnd] = windows[key].map(format);
+        start = start === null || windowStart > start ? windowStart : start;
+        end = end === null || windowEnd < end ? windowEnd : end;
+      });
+
+      const hasNotStarted = selected.has("NOT_STARTED");
+      const hasStarted = selected.has("STARTED");
+      const hasBeforeOneHour = selected.has("BEFORE_ONE_HOUR");
+      let impossible = (hasNotStarted && hasStarted) || (hasBeforeOneHour && hasStarted);
+      if (!impossible && hasNotStarted) {
+        const nowText = format(now);
+        start = start === null || nowText > start ? nowText : start;
+      }
+      if (!impossible && hasStarted) {
+        // 起点仍然有效，终点回退一秒，确保“当前时间之后”和“当前时间之前”不重叠。
+        const startedEnd = format(new Date(now.getTime() - 1000));
+        end = end === null || startedEnd < end ? startedEnd : end;
+      }
+      if (!impossible && hasBeforeOneHour) {
+        // 仅保留距开赛仍超过一小时的比赛，起点取当前时间向后一小时。
+        const oneHourLater = format(new Date(now.getTime() + 60 * 60 * 1000));
+        start = start === null || oneHourLater > start ? oneHourLater : start;
+      }
+      if (start !== null && end !== null && start > end) {
+        impossible = true;
+      }
+      return { start, end, displayStart: start, displayEnd: end, impossible };
+    },
+    isQuickFilterActive(key) {
+      return this.selectedQuickFilters.includes(key);
+    },
+    toggleQuickFilter(key) {
+      this.selectedQuickFilters = this.isQuickFilterActive(key)
+        ? this.selectedQuickFilters.filter(item => item !== key)
+        : [...this.selectedQuickFilters, key];
+      this.handleQuery();
+    },
+    // 快捷重置只清空快捷标签与快捷赛果范围，不影响再次进入高级筛选时保留的表单条件。
+    resetQuickMatchQueryFilters() {
+      this.selectedQuickFilters = [];
+      this.resultScope = "";
+      this.quickFilterNow = Date.now();
     },
     // 重置时间段查询
     clearDateQueryParams() {
@@ -564,9 +783,8 @@ export default {
       this.queryParams.beginMatchTime = null;
       this.queryParams.endMatchTime = null;
     },
-    // 高级搜索字段使用 v-if 动态挂载，resetFields() 无法重置已卸载字段及内部选择器。
-    // 因此显式重置查询模型、时间范围和高级筛选项，保证搜索面板展开前后行为一致。
-    resetMatchQueryFilters() {
+    // 高级筛选使用 v-if 独立挂载，resetFields() 无法覆盖未挂载字段，因此显式重置查询模型。
+    resetAdvancedMatchQueryFilters() {
       this.queryParams.matchId = null;
       this.queryParams.matchCode = null;
       this.queryParams.seasonId = null;
@@ -577,28 +795,22 @@ export default {
       this.queryParams.matchStatus = null;
       this.queryParams.matchResult = null;
       this.queryParams.oddsResultFilters = [];
-      // 清空赛果范围时使用空值，和查询参数“不限赛果”保持同一口径。
-      this.resultScope = "";
       this.clearDateQueryParams();
       this.daterangeCreateTime = [];
       this.daterangeUpdateTime = [];
-      this.daterangeMatchTime = [];
       if (this.$refs.queryForm) {
         this.$refs.queryForm.clearValidate();
       }
     },
-    // 有效数据窗口从当前时间向前回看 7 天，截止当前时间。
-    buildValidMatchTimeRange() {
-      const now = new Date();
-      const start = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-      return [
-        this.parseTime(start, "{y}-{m}-{d} {h}:{i}:{s}"),
-        this.parseTime(now, "{y}-{m}-{d} {h}:{i}:{s}"),
-      ];
+    // 全量重置用于“只看有效数据”入口，同时恢复快捷与高级两套独立条件。
+    resetMatchQueryFilters() {
+      this.resetQuickMatchQueryFilters();
+      this.resetAdvancedMatchQueryFilters();
     },
     /** 查询比赛记录列表 */
     getList(options = {}) {
       const scrollPosition = options.preserveScroll ? this.capturePageScroll() : null;
+      this.quickFilterNow = Date.now();
       this.loading = true;
       this.clearDateQueryParams();
       if (null != this.daterangeCreateTime && "" != this.daterangeCreateTime) {
@@ -609,9 +821,12 @@ export default {
         this.queryParams.beginUpdateTime = this.daterangeUpdateTime[0];
         this.queryParams.endUpdateTime = this.daterangeUpdateTime[1];
       }
-      if (null != this.daterangeMatchTime && "" != this.daterangeMatchTime) {
-        this.queryParams.beginMatchTime = this.daterangeMatchTime[0];
-        this.queryParams.endMatchTime = this.daterangeMatchTime[1];
+      if (!this.isMoreQuery && this.quickFilterRange.impossible) {
+        this.matchList = [];
+        this.total = 0;
+        this.loading = false;
+        this.restorePageScroll(scrollPosition);
+        return Promise.resolve();
       }
       return listMatch(this.matchRequestParams).then(response => {
         this.matchList = this.formatObjectArrayNullProperty(response.rows);
@@ -642,27 +857,24 @@ export default {
         window.scrollTo(position.left, position.top);
       });
     },
-    /** 高级搜索按钮操作 */
-    handleMoreQuery() {
-      this.isMoreQuery = !this.isMoreQuery;
-      if (this.isMoreQuery) {
-        // 进入高级搜索时保留比赛时间等表单，只清空快捷赛果范围，改由高级赛果条件控制。
-        this.resultScope = "";
-        this.handleQuery();
-      } else {
-        // 返回基础搜索即恢复“只看有效数据”口径，并关闭高级筛选面板。
-        this.applyValidDataState();
-      }
-    },
-    // 快捷范围代表完整赛果口径；清空快捷范围时同步清空高级赛果条件，回到不限赛果。
-    handleResultScopeChange() {
-      this.queryParams.matchResult = null;
-      this.queryParams.oddsResultFilters = [];
+    // 进入高级筛选后完全隐藏快捷面板，并立即按高级表单自身条件查询。
+    handleAdvancedQuery() {
+      this.isMoreQuery = true;
+      this.isResetStatus = false;
       this.handleQuery();
     },
-    // 具体高级赛果条件优先于快捷范围；全部清空后回到不限赛果。
+    // 点击“关闭高级搜索”后完全隐藏高级表单，并恢复最近一次快捷条件。
+    handleQuickQuery() {
+      this.isMoreQuery = false;
+      this.handleQuery();
+    },
+    // 快捷赛果为单选标签，仅更新快捷状态，不修改高级表单中的赛果条件。
+    handleResultScopeChange(value) {
+      this.resultScope = value;
+      this.handleQuery();
+    },
+    // 高级赛果条件变化只刷新高级查询，保持快捷赛果范围不变。
     handleAdvancedResultFilterChange() {
-      this.resultScope = "";
       this.handleQuery();
     },
     /** 搜索按钮操作 */
@@ -670,17 +882,23 @@ export default {
       this.queryParams.pageNum = 1;
       this.getList();
     },
-    /** 重置按钮操作 */
+    /** 快捷筛选重置 */
     resetQuery() {
-      this.resetMatchQueryFilters();
+      this.resetQuickMatchQueryFilters();
       this.isResetStatus = true;
       this.handleQuery();
     },
-    // 有效数据状态统一恢复默认赛果范围、前后时间窗口并关闭高级搜索。
+    /** 高级筛选重置 */
+    resetAdvancedQuery() {
+      this.resetAdvancedMatchQueryFilters();
+      this.isResetStatus = false;
+      this.handleQuery();
+    },
+    // 有效数据状态统一恢复待补录口径、今天的跨夜窗口并关闭高级搜索。
     applyValidDataState() {
       this.resetMatchQueryFilters();
       this.isMoreQuery = false;
-      this.daterangeMatchTime = this.buildValidMatchTimeRange();
+      this.selectedQuickFilters = ["TODAY"];
       this.resultScope = "PENDING";
       this.isResetStatus = false;
       this.handleQuery();
@@ -725,8 +943,11 @@ export default {
           matchId: detail.matchId,
           matchCode: detail.matchCode,
           seasonId: detail.seasonId,
+          seasonName: detail.seasonName,
           homeTeamId: detail.homeTeamId,
+          homeTeamName: detail.homeTeamName,
           awayTeamId: detail.awayTeamId,
+          awayTeamName: detail.awayTeamName,
           matchTime: detail.matchTime,
           matchVenue: detail.matchVenue,
           matchStatus: detail.matchStatus,
@@ -746,8 +967,11 @@ export default {
         matchId: null,
         matchCode: null,
         seasonId: null,
+        seasonName: null,
         homeTeamId: null,
+        homeTeamName: null,
         awayTeamId: null,
+        awayTeamName: null,
         matchTime: null,
         matchVenue: null,
         matchStatus: null,
@@ -903,6 +1127,527 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+/* 比赛时间快捷筛选：标签保持可多选并按交集计算，视觉上明确区分赛程窗口与开赛状态。 */
+.match-quick-filter {
+  position: relative;
+  padding: 16px 18px 14px;
+  margin-bottom: 12px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 96% -20%, rgba(46, 204, 113, 0.16), transparent 34%),
+    linear-gradient(135deg, #fbfffc 0%, #f4fbf7 52%, #fbfefc 100%);
+  border: 1px solid #d9eee1;
+  border-radius: 16px;
+  box-shadow: 0 10px 28px rgba(36, 112, 72, 0.07);
+
+  &::before {
+    position: absolute;
+    top: -46px;
+    right: 18%;
+    width: 150px;
+    height: 150px;
+    pointer-events: none;
+    content: "";
+    background: rgba(46, 204, 113, 0.055);
+    border-radius: 50%;
+    filter: blur(2px);
+  }
+}
+
+.quick-filter-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 13px;
+}
+
+.quick-filter-title,
+.quick-filter-actions {
+  display: flex;
+  align-items: center;
+}
+
+.quick-filter-title {
+  min-width: 0;
+  gap: 10px;
+
+  .quick-filter-copy {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  strong {
+    font-size: 14px;
+    font-weight: 750;
+    color: #234c37;
+    letter-spacing: 0.02em;
+  }
+
+  small {
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 1.35;
+    color: #779082;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.quick-filter-icon {
+  display: inline-flex;
+  flex: 0 0 36px;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  color: #fff;
+  background: linear-gradient(135deg, #39d981 0%, #20a95d 100%);
+  border-radius: 12px;
+  box-shadow: 0 6px 14px rgba(32, 169, 93, 0.22);
+
+  i {
+    font-size: 18px;
+  }
+}
+
+.quick-filter-actions {
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+.quick-filter-count {
+  padding: 5px 9px;
+  font-size: 11px;
+  color: #2a7650;
+  background: rgba(46, 204, 113, 0.1);
+  border: 1px solid rgba(46, 204, 113, 0.18);
+  border-radius: 999px;
+
+  strong {
+    font-size: 12px;
+    font-weight: 800;
+  }
+}
+
+.quick-filter-collapse {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  font-size: 11px;
+  color: #608372;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid #dcebe2;
+  border-radius: 999px;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease,
+    transform 0.2s ease;
+
+  i {
+    font-size: 11px;
+    transition: transform 0.24s cubic-bezier(0.22, 0.8, 0.32, 1);
+  }
+
+  &:hover:not(:disabled) {
+    color: #22794e;
+    background: #edf9f2;
+    border-color: #d3eddf;
+    transform: translateY(-1px);
+  }
+
+  &:disabled {
+    color: #b5c3bb;
+    cursor: not-allowed;
+    opacity: 0.7;
+  }
+}
+
+.quick-filter-collapse:hover i {
+  transform: translateY(-1px);
+}
+
+/* 快捷与高级筛选互斥切换：面板整体淡出上移，新面板自上而下接续出现。 */
+.filter-mode-switch-enter-active,
+.filter-mode-switch-leave-active {
+  will-change: opacity, transform;
+  transition: opacity 0.24s ease, transform 0.26s cubic-bezier(0.22, 0.8, 0.32, 1);
+}
+
+/* 快捷面板与高级表单自身带有入场动画，切换期间交给过渡类接管，保证进入和退出两个方向一致。 */
+.filter-mode-switch-enter-active.match-quick-filter,
+.filter-mode-switch-leave-active.match-quick-filter,
+.filter-mode-switch-enter-active.dl-filter,
+.filter-mode-switch-leave-active.dl-filter {
+  animation: none !important;
+}
+
+/* 高级面板的入场动效统一交给 filter-mode-switch 过渡，避免过渡类移除后基础 dlRise 再次触发。 */
+.match-advanced-filter {
+  animation: none !important;
+}
+
+.filter-mode-switch-enter {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+.filter-mode-switch-leave-to {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.match-quick-filter.is-collapsed {
+  padding-bottom: 12px;
+
+  .quick-filter-footer {
+    padding-top: 0;
+    margin-top: 10px;
+    border-top: 0;
+  }
+}
+
+.quick-filter-groups {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quick-filter-group {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+/* 赛果范围作为快捷标签组单独成行，与赛程窗口和开赛状态形成清晰的决策层级。 */
+.quick-result-group {
+  padding-top: 10px;
+  margin-top: 1px;
+  border-top: 1px dashed #e1eee7;
+}
+
+.quick-filter-group-label {
+  flex: 0 0 62px;
+  padding-top: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  color: #7f9487;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.quick-filter-tags {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.quick-filter-tag {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 6px 10px;
+  overflow: hidden;
+  color: #4c6759;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid #dcebe2;
+  border-radius: 10px;
+  box-shadow: 0 2px 5px rgba(38, 93, 63, 0.035);
+  transition: color 0.22s ease, background-color 0.22s ease, border-color 0.22s ease,
+    box-shadow 0.28s ease, transform 0.22s cubic-bezier(0.22, 0.61, 0.36, 1);
+
+  &::before {
+    position: absolute;
+    top: 0;
+    left: -72%;
+    width: 52%;
+    height: 100%;
+    content: "";
+    pointer-events: none;
+    background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+    transform: skewX(-18deg);
+    transition: left 0.48s ease;
+  }
+
+  >i:first-child {
+    font-size: 14px;
+    color: #6aa582;
+    transition: color 0.22s ease, transform 0.22s ease;
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: #227649;
+    background: #fff;
+    border-color: #a9ddbf;
+    box-shadow: 0 7px 16px rgba(38, 132, 82, 0.13);
+    outline: none;
+    transform: translateY(-2px);
+
+    &::before {
+      left: 125%;
+    }
+
+    >i:first-child {
+      color: #2bb56a;
+      transform: rotate(-6deg) scale(1.08);
+    }
+  }
+
+  &:active {
+    transform: translateY(0) scale(0.98);
+    transition-duration: 0.08s;
+  }
+
+  &.is-active {
+    color: #176a40;
+    background: linear-gradient(135deg, #e9fbf1 0%, #dcf8e8 100%);
+    border-color: #7dd5a2;
+    box-shadow: 0 6px 16px rgba(40, 170, 94, 0.15), inset 0 0 0 1px rgba(255, 255, 255, 0.65);
+
+    >i:first-child {
+      color: #24a95f;
+    }
+  }
+}
+
+.quick-filter-tag-label {
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.quick-filter-tag em {
+  padding-left: 6px;
+  font-size: 10px;
+  font-style: normal;
+  line-height: 1;
+  color: #91a69a;
+  border-left: 1px solid #e2ede7;
+  white-space: nowrap;
+}
+
+.quick-filter-tag.is-active em {
+  color: #64a37e;
+  border-left-color: #bce8cd;
+}
+
+.quick-filter-check {
+  width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  color: #1c9b57;
+  opacity: 0;
+  transform: scale(0.5) rotate(-35deg);
+  transition: width 0.22s ease, opacity 0.2s ease, transform 0.24s ease;
+}
+
+.quick-filter-tag.is-active .quick-filter-check {
+  width: 12px;
+  opacity: 1;
+  transform: scale(1) rotate(0);
+}
+
+.quick-filter-range {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 25px;
+  padding-top: 10px;
+  margin-top: 11px;
+  overflow: hidden;
+  font-size: 11px;
+  color: #7b9183;
+  border-top: 1px dashed #dfece5;
+
+  >i {
+    flex: 0 0 auto;
+    color: #45b878;
+  }
+
+  strong {
+    overflow: hidden;
+    font-size: 11px;
+    font-weight: 700;
+    color: #347b56;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &.is-conflict {
+    color: #a56a32;
+
+    >i {
+      color: #e39b4b;
+    }
+  }
+}
+
+.quick-filter-footer {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 11px;
+  margin-top: 11px;
+  border-top: 1px dashed #dfece5;
+}
+
+.quick-filter-footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+
+  ::v-deep .el-button {
+    min-height: 28px;
+    padding: 6px 12px;
+    border-radius: 8px;
+  }
+
+  /* 与 dort 其他列表页共用同一套“使用高级搜索”按钮视觉。 */
+  ::v-deep .el-button.dl-more-btn {
+    color: #7c8b84;
+    background: transparent;
+    border: 1px dashed #c9d8cf;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--current-color, #2ecc71);
+      background: rgba(46, 204, 113, 0.08);
+      border-color: var(--current-color, #2ecc71);
+    }
+
+    i {
+      transition: transform 0.3s ease;
+    }
+
+    &:hover i,
+    &:focus-visible i {
+      transform: scale(1.2) rotate(8deg);
+    }
+  }
+}
+
+.quick-filter-footer-hint {
+  display: inline-flex;
+  min-width: 0;
+  gap: 4px;
+  align-items: center;
+  font-size: 10px;
+  line-height: 1.45;
+  color: #8a9d92;
+
+  i {
+    flex: 0 0 auto;
+    color: #56b982;
+  }
+}
+
+.quick-count-enter-active,
+.quick-count-leave-active,
+.quick-range-enter-active,
+.quick-range-leave-active {
+  transition: opacity 0.2s ease, transform 0.22s ease;
+}
+
+.quick-count-enter,
+.quick-count-leave-to,
+.quick-range-enter,
+.quick-range-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+@media (max-width: 900px) {
+  .quick-filter-group {
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .quick-filter-group-label {
+    padding-top: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .match-quick-filter {
+    padding: 14px;
+    border-radius: 14px;
+  }
+
+  .quick-filter-head {
+    align-items: flex-start;
+  }
+
+  .quick-filter-title small {
+    white-space: normal;
+  }
+
+  .quick-filter-actions {
+    align-items: flex-end;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .quick-filter-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .quick-filter-footer-actions {
+    width: 100%;
+
+    ::v-deep .el-button {
+      flex: 1 1 auto;
+    }
+  }
+
+  .quick-filter-tag {
+    flex: 1 1 calc(50% - 8px);
+    justify-content: center;
+  }
+
+  .quick-filter-tag em {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .quick-filter-tag,
+  .quick-filter-tag::before,
+  .quick-filter-tag>i:first-child,
+  .quick-filter-check,
+  .quick-filter-collapse {
+    transition: none;
+  }
+
+  .quick-filter-tag:hover,
+  .quick-filter-tag:focus-visible,
+  .quick-filter-tag:active {
+    transform: none;
+  }
+}
+
 /* 刷新按钮右侧的赛果提示词复制入口，保持公共工具栏按钮间距。 */
 .dl-toolbar-copy {
   display: inline-flex;

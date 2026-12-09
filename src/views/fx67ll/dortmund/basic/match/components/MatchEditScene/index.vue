@@ -171,7 +171,7 @@
                 <dortmund-form-label label="比赛备注" tip="选填；最多1023个字符" />
               </template>
               <el-input v-model="editForm.matchRemark" type="textarea" :rows="3" :maxlength="limits.matchRemark"
-                show-word-limit placeholder="请输入比赛备注内容" />
+                clearable show-word-limit placeholder="请输入比赛备注内容" />
             </el-form-item>
           </el-col>
         </el-row>
@@ -226,9 +226,12 @@
                 <el-button type="success" plain size="mini" icon="el-icon-plus" @click="openDraftInfo">新增</el-button>
               </div>
               <el-table :data="newInfoPoints" size="small" empty-text="暂无关联信息点">
-                <el-table-column label="标题" prop="pointTitle" min-width="170" show-overflow-tooltip />
-                <el-table-column label="内容" prop="pointContent" min-width="200" show-overflow-tooltip />
-                <el-table-column label="来源" prop="sourceName" min-width="130" show-overflow-tooltip />
+                <el-table-column label="标题" prop="pointTitle" min-width="170" show-overflow-tooltip
+                  class-name="dortmund-long-text-cell" align="left" />
+                <el-table-column label="内容" prop="pointContent" min-width="200" show-overflow-tooltip
+                  class-name="dortmund-long-text-cell" align="left" />
+                <el-table-column label="来源" prop="sourceName" min-width="130" show-overflow-tooltip
+                  class-name="dortmund-long-text-cell" align="left" />
                 <el-table-column label="操作" align="center" class-name="dortmund-action-column" width="90" fixed="right">
                   <template slot-scope="scope">
                     <dortmund-action-button label="编辑" icon="el-icon-edit" action="edit"
@@ -268,6 +271,7 @@ import DortmundSeasonSelect from "@/views/fx67ll/dortmund/other/component/Dortmu
 import MatchNewSeasonPanel from "../MatchNewSeasonPanel/index";
 import MatchNewTeamPanel from "../MatchNewTeamPanel/index";
 import DortmundInfoPointFormDialog from "@/views/fx67ll/dortmund/other/component/DortmundInfoPointFormDialog/index";
+import DortmundInfoPointInlineEditor from "@/views/fx67ll/dortmund/other/component/DortmundInfoPointInlineEditor/index";
 import DortmundOddsInlineEditor from "@/views/fx67ll/dortmund/other/component/DortmundOddsInlineEditor/index.vue";
 import DortmundOddsForm from "@/views/fx67ll/dortmund/other/component/DortmundOddsForm/index";
 import DortmundFormLabel from "@/views/fx67ll/dortmund/other/component/DortmundFormLabel/index";
@@ -302,8 +306,9 @@ export default {
   dicts: ["sys_notice_status", "fx67ll_match_result", "fx67ll_dortmund_odds_type"],
   components: {
     MatchNewSeasonPanel, MatchNewTeamPanel, DortmundTeamSelectorModal, DortmundBindingControl,
-    DortmundFormLabel, DortmundInfoPointFormDialog, DortmundOddsForm, DortmundOddsInlineEditor, DortmundCodeInput,
-    DortmundTeamOptionSelector, DortmundKickoffTimePicker, DortmundSeasonSelect, DortmundActionButton
+    DortmundFormLabel, DortmundInfoPointFormDialog, DortmundInfoPointInlineEditor, DortmundOddsForm,
+    DortmundOddsInlineEditor, DortmundCodeInput, DortmundTeamOptionSelector, DortmundKickoffTimePicker,
+    DortmundSeasonSelect, DortmundActionButton
   },
   props: {
     // 编排场景模式（add新增 update修改）

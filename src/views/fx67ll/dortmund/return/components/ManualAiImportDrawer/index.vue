@@ -612,6 +612,7 @@ export default {
   gap: 14px;
   min-width: 0;
   padding-top: 2px;
+  margin-top: 12px;
 }
 
 .import-context-card,
@@ -921,6 +922,11 @@ export default {
 
 .import-validation-card {
   animation: importPanelIn 0.34s ease 0.12s both;
+}
+
+aside {
+  padding: 0 !important;
+  background-color: #fff !important;
 }
 
 .import-guide-card {

@@ -188,7 +188,7 @@
                 <span slot="label" class="entry-field-label">
                   <dortmund-form-label label="记录说明" :tip="`选填；最多${limits.extraRemark}个字符`" />
                 </span>
-                <el-input v-model="form.extraRemark" type="textarea" :rows="4" :maxlength="limits.extraRemark"
+                <el-input v-model="form.extraRemark" type="textarea" :rows="4" :maxlength="limits.extraRemark" clearable
                   show-word-limit placeholder="请输入外快备注内容" />
               </el-form-item>
             </section>

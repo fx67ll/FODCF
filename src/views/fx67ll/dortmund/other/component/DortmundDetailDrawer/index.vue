@@ -1,15 +1,18 @@
 <template>
   <el-drawer :visible.sync='drawerVisible' :size='drawerSize' :with-header='false' append-to-body destroy-on-close
     :wrapper-closable='false' :custom-class='drawerClass' @opened='handleOpened' @closed='handleClosed'>
-    <div class='dortmund-detail-shell' :data-tone='tone' :data-feature='feature'>
+    <div class='dortmund-detail-shell' :class="{ 'is-dark-theme': theme === 'dark' }" :data-tone='tone'
+      :data-feature='feature'>
       <span class='dortmund-detail-accent'></span>
       <header class='dortmund-detail-hero'>
-        <span class='dortmund-detail-mark'><i :class='icon'></i></span>
-        <div class='dortmund-detail-title'>
-          <span class='dortmund-detail-eyebrow'>{{ featureLabel }}</span>
-          <h2>{{ title }}</h2>
-          <p v-if='subtitle'>{{ subtitle }}</p>
-        </div>
+        <slot name='header-heading'>
+          <span class='dortmund-detail-mark' :class="{ 'is-solid': solidIcon }"><i :class='icon'></i></span>
+          <div class='dortmund-detail-title' :class="{ 'is-compact': hideEyebrow }">
+            <span v-if='!hideEyebrow' class='dortmund-detail-eyebrow'>{{ featureLabel }}</span>
+            <h2>{{ title }}</h2>
+            <p v-if='subtitle'>{{ subtitle }}</p>
+          </div>
+        </slot>
         <div v-if='$slots["header-actions"]' class='dortmund-detail-actions'>
           <slot name='header-actions'></slot>
         </div>
@@ -89,6 +92,22 @@ export default {
       type: Boolean,
       default: false,
     },
+    /** 紧凑头部只保留标题和副标题两行，用于统一回报组合模块的抽屉标题层级。 */
+    hideEyebrow: {
+      type: Boolean,
+      default: false,
+    },
+    /** 使用实色主题图标，统一回报组合模块三个抽屉左侧标识的按钮质感。 */
+    solidIcon: {
+      type: Boolean,
+      default: false,
+    },
+    /** 仅在调用页面显式要求时启用深色抽屉，其他业务页面继续沿用原有浅色视觉。 */
+    theme: {
+      type: String,
+      default: 'light',
+      validator: value => ['light', 'dark'].includes(value),
+    },
   },
   computed: {
     drawerVisible: {
@@ -121,7 +140,8 @@ export default {
     },
     drawerClass() {
       const levelClass = `dortmund-detail-level-${this.normalizedLevel}`;
-      return `dortmund-detail-drawer dortmund-theme-drawer ${levelClass}${this.shifted ? ' is-shifted' : ''}`;
+      const themeClass = this.theme === 'dark' ? ' is-dark-theme' : '';
+      return `dortmund-detail-drawer dortmund-theme-drawer ${levelClass}${this.shifted ? ' is-shifted' : ''}${themeClass}`;
     },
   },
   methods: {
@@ -211,11 +231,29 @@ export default {
   border: 1px solid #dcefe4;
   border-radius: 9px;
   place-items: center;
+
+  &.is-solid {
+    flex-basis: 38px;
+    width: 38px;
+    height: 38px;
+    color: #fff;
+    font-size: 20px;
+    background: linear-gradient(135deg, #43d785 0%, #27ae60 100%);
+    border-color: transparent;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(46, 204, 113, .3);
+  }
 }
 
 .dortmund-detail-title {
   min-width: 0;
   flex: 1;
+
+  &.is-compact h2 {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
 
   .dortmund-detail-eyebrow {
     display: flex;
@@ -288,6 +326,60 @@ export default {
   align-items: center;
   justify-content: flex-end;
   margin-left: 8px;
+}
+
+/* 调用页显式启用深色时，仅覆盖当前抽屉实例，不改变其他页面的抽屉主题。 */
+.dortmund-detail-drawer.is-dark-theme {
+  background: #0d1814;
+}
+
+.dortmund-detail-shell.is-dark-theme {
+  --detail-border: rgba(126, 177, 150, 0.2);
+
+  color: #e6f5ec;
+  background: #0d1814;
+
+  .dortmund-detail-hero {
+    background: linear-gradient(135deg, #101f19 0%, #0d1915 100%);
+    border-bottom-color: var(--detail-border);
+  }
+
+  .dortmund-detail-mark:not(.is-solid) {
+    border-color: rgba(125, 190, 153, 0.2);
+  }
+
+  .dortmund-detail-title h2 {
+    color: #e9f7ef;
+  }
+
+  .dortmund-detail-title p {
+    color: #93aa9e;
+  }
+
+  .dortmund-detail-close {
+    color: #98afa2;
+
+    &:hover,
+    &:focus-visible {
+      color: #72e6a4;
+      background: rgba(75, 221, 139, 0.12);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    }
+  }
+
+  .dortmund-detail-content {
+    background: #0d1814;
+    scrollbar-color: #3d5448 transparent;
+
+    &::-webkit-scrollbar-thumb {
+      background: #3d5448;
+    }
+  }
+
+  .dortmund-detail-footer {
+    background: #101f19;
+    border-top-color: var(--detail-border);
+  }
 }
 
 @media (max-width: 767px) {

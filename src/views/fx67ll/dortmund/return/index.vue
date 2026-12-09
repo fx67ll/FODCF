@@ -24,15 +24,19 @@
     </div>
 
     <transition name="dl-filter">
-      <el-form ref="combinationQueryForm" :model="combinationQuery" class="dl-filter" size="small" :inline="true">
+      <el-form ref="combinationQueryForm" :model="combinationQuery" class="dl-filter" size="small" :inline="true"
+        label-width="auto">
         <el-form-item label="搜索组合" prop="keyword" label-width="auto" v-if="isMoreCombinationQuery">
           <el-input v-model="combinationQuery.keyword" placeholder="请输入组合标题或编码" clearable style="width: 220px"
             @input="handleCombinationFilterInput" @keyup.enter.native="handleCombinationQuery" />
         </el-form-item>
         <el-form-item label="关联比赛" prop="matchId" label-width="auto" v-if="isMoreCombinationQuery">
-          <el-input :value="combinationMatchLabel" class="dortmund-clickable-input" readonly clearable
-            placeholder="请选择关联比赛" prefix-icon="el-icon-football" style="width: 220px"
-            @click.native="openCombinationMatchQuery" @clear="clearCombinationMatch" />
+          <el-tooltip :disabled="!combinationMatchLabel" :content="combinationMatchLabel" placement="top"
+            popper-class="dortmund-theme-popper">
+            <el-input :value="combinationMatchLabel" class="dortmund-clickable-input" readonly clearable
+              placeholder="请选择关联比赛" prefix-icon="el-icon-football" style="width: 220px"
+              @click.native="openCombinationMatchQuery($event)" @clear="clearCombinationMatch" />
+          </el-tooltip>
         </el-form-item>
         <el-form-item label="核验状态" prop="verificationStatus" label-width="auto">
           <el-select v-model="combinationQuery.verificationStatus" placeholder="请选择核验状态" clearable style="width: 220px"
@@ -140,15 +144,16 @@
           row-key="combinationId" class="history-table combination-table"
           @selection-change="handleCombinationSelectionChange">
           <el-table-column type="selection" width="46" fixed="left" />
-          <el-table-column label="回报组合标题" prop="combinationTitle" align="center" width="330" show-overflow-tooltip
-            fixed="left" />
+          <el-table-column label="回报组合标题" prop="combinationTitle" align="left" width="330" show-overflow-tooltip
+            fixed="left" class-name="dortmund-long-text-cell" />
           <el-table-column label="场次" prop="matchCount" align="center" width="80" fixed="left">
             <template slot-scope="scope">
-              <el-button v-if="scope.row.matchCount > 0" type="text" class="dortmund-theme-text combination-match-count"
-                :title="`查看组合内 ${scope.row.matchCount || 0} 场比赛`" @click="handleCombinationDetail(scope.row)"
+              <button v-if="scope.row.matchCount > 0" type="button" class="combination-match-trigger"
+                :title="`查看组合内 ${scope.row.matchCount || 0} 场比赛`" @click.stop="handleCombinationMatches(scope.row)"
                 v-hasPermi="['dortmund:return:query']">
-                {{ scope.row.matchCount }}
-              </el-button>
+                <span>{{ scope.row.matchCount }}</span>
+                <i class="el-icon-arrow-right"></i>
+              </button>
               <span v-else class="combination-match-count is-empty">0</span>
             </template>
           </el-table-column>
@@ -172,19 +177,20 @@
               </span>
             </template>
           </el-table-column>
-          <el-table-column label="AI风险提示" align="center" prop="riskNotes" min-width="230" show-overflow-tooltip>
+          <el-table-column label="AI风险提示" align="left" prop="riskNotes" min-width="230" show-overflow-tooltip
+            class-name="dortmund-long-text-cell">
             <template slot-scope="scope">
               <span :class="['combination-risk-hint', { 'is-empty': !scope.row.riskNotes }]">
                 {{ scope.row.riskNotes || "-" }}
               </span>
             </template>
           </el-table-column>
-          <el-table-column label="核验状态" align="center" prop="verificationStatus" width="100" fixed="right">
+          <el-table-column label="核验状态" align="center" prop="verificationStatus" width="85" fixed="right">
             <template slot-scope="scope">
               <dortmund-verification-status-tag :status="scope.row.verificationStatus" />
             </template>
           </el-table-column>
-          <el-table-column label="采用状态" align="center" prop="adoptedFlag" width="100" fixed="right">
+          <el-table-column label="采用状态" align="center" prop="adoptedFlag" width="80" fixed="right">
             <template slot-scope="scope">
               <el-tag :type="scope.row.adoptedFlag === 'Y' ? 'success' : 'info'" size="mini">
                 {{ scope.row.adoptedFlag === "Y" ? "已采用" : "未采用" }}
@@ -207,8 +213,8 @@
           <el-table-column label="记录创建者" align="center" prop="createBy" width="100" show-overflow-tooltip>
             <template slot-scope="scope">{{ formatAuditActor(scope.row.createBy) }}</template>
           </el-table-column>
-          <el-table-column label="记录创建时间" align="center" prop="createTime" width="150" class-name="dortmund-nowrap-cell"
-            sortable>
+          <el-table-column label="记录创建时间" align="center" prop="createTime" width="150" fixed="right"
+            class-name="dortmund-nowrap-cell" sortable>
             <template slot-scope="scope">{{ parseTime(scope.row.createTime, "{y}-{m}-{d} {h}:{i}:{s}") || "-"
             }}</template>
           </el-table-column>
@@ -250,12 +256,12 @@
       </div>
     </div>
 
-    <el-drawer :visible.sync="orphanImageVisible" title="孤儿图片清理" size="980px" append-to-body destroy-on-close
+    <el-drawer :visible.sync="orphanImageVisible" title="孤儿图片清理" size="1000px" append-to-body destroy-on-close
       custom-class="return-drawer return-orphan-drawer dortmund-theme-drawer" :wrapper-closable="false"
       @opened="initializeOrphanQuery">
       <template slot="title">
         <div class="return-drawer-heading">
-          <div class="return-drawer-heading-icon is-amber"><i class="el-icon-delete"></i></div>
+          <div class="return-drawer-heading-icon is-danger"><i class="el-icon-delete"></i></div>
           <div class="return-drawer-heading-copy">
             <strong>孤儿图片清理</strong>
             <span>回收过期、失效、待删除与隔离图片，已采用组合图片不受影响</span>
@@ -274,7 +280,8 @@
           <el-tag size="mini" type="warning">Q 已隔离</el-tag>
           <span><i class="el-icon-info"></i> 查询跨度最多 366 天，单次最多删除 100 张</span>
         </div>
-        <el-form class="orphan-filter-card dl-filter" size="small" :inline="true" @submit.native.prevent>
+        <el-form class="orphan-filter-card dl-filter" size="small" :inline="true" label-width="auto"
+          @submit.native.prevent>
           <el-form-item label="上传日期" label-width="auto">
             <el-date-picker v-model="orphanDateRange" size="small" type="daterange" value-format="yyyy-MM-dd"
               popper-class="dortmund-theme-popper" range-separator="-" start-placeholder="开始日期" end-placeholder="结束日期"
@@ -306,7 +313,8 @@
                   :preview-src-list="orphanImagePreviewList" />
               </template>
             </el-table-column>
-            <el-table-column label="原文件名" prop="originalName" min-width="150" show-overflow-tooltip />
+            <el-table-column label="原文件名" prop="originalName" min-width="150" show-overflow-tooltip
+              class-name="dortmund-long-text-cell" align="left" />
             <el-table-column label="状态" align="center" width="112">
               <template slot-scope="scope">
                 <el-tag :type="orphanStateTagType(scope.row.imageState)" size="mini">
@@ -314,7 +322,8 @@
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="对象键" prop="objectKey" min-width="210" show-overflow-tooltip />
+            <el-table-column label="对象键" prop="objectKey" min-width="210" show-overflow-tooltip
+              class-name="dortmund-long-text-cell" align="left" />
             <el-table-column label="大小" align="center" width="92">
               <template slot-scope="scope">{{ formatFileSize(scope.row.fileSize) }}</template>
             </el-table-column>
@@ -328,7 +337,8 @@
               </template>
             </el-table-column>
             <el-table-column label="删除尝试" align="center" prop="deleteAttempts" width="92" />
-            <el-table-column label="最近错误" prop="lastError" min-width="160" show-overflow-tooltip />
+            <el-table-column label="最近错误" prop="lastError" min-width="160" show-overflow-tooltip
+              class-name="dortmund-long-text-cell" align="left" />
           </el-table>
           <div v-if="!orphanSearchLoading && !orphanImageList.length" class="history-empty orphan-empty">
             <i class="el-icon-picture-outline"></i>
@@ -339,12 +349,12 @@
     </el-drawer>
 
     <!-- 异步任务监控：仅具备监控查询权限时显示，按需轮询并在抽屉关闭后立即停止额外查询。 -->
-    <el-drawer :visible.sync="asyncMonitorVisible" title="异步任务监控" size="1180px" append-to-body destroy-on-close
+    <el-drawer :visible.sync="asyncMonitorVisible" title="异步任务监控" size="1100px" append-to-body destroy-on-close
       custom-class="return-drawer return-monitor-drawer dortmund-theme-drawer" :wrapper-closable="false"
       @opened="startAsyncMonitorPolling" @closed="stopAsyncMonitorPolling">
       <template slot="title">
         <div class="return-drawer-heading">
-          <div class="return-drawer-heading-icon"><i class="el-icon-monitor"></i></div>
+          <div class="return-drawer-heading-icon is-warning"><i class="el-icon-monitor"></i></div>
           <div class="return-drawer-heading-copy">
             <strong>异步分析任务监控</strong>
             <span>观察处理中任务、重试窗口与异常批次；运行数据不包含业务大文本快照</span>
@@ -411,7 +421,7 @@
           </header>
           <el-table :data="runningTasks" size="mini" border class="async-monitor-table"
             :row-class-name="runningTaskRowClass" empty-text="当前没有运行中的异步分析任务">
-            <el-table-column label="批次编码" prop="generationCode" width="170" show-overflow-tooltip />
+            <el-table-column label="批次编码" prop="generationCode" width="170" show-overflow-tooltip align="center" />
             <el-table-column label="模式" width="82" align="center">
               <template slot-scope="scope">{{ formatGenerationMode(scope.row.generationMode) }}</template>
             </el-table-column>
@@ -443,7 +453,8 @@
             <el-table-column label="受理时间" width="150" align="center">
               <template slot-scope="scope">{{ formatDateTime(scope.row.startedTime) }}</template>
             </el-table-column>
-            <el-table-column label="最新备注" prop="generationRemark" min-width="200" show-overflow-tooltip />
+            <el-table-column label="最新备注" prop="generationRemark" min-width="200" show-overflow-tooltip
+              class-name="dortmund-long-text-cell" align="left" />
             <el-table-column label="操作" width="128" align="center" fixed="right" class-name="dortmund-action-column">
               <template slot-scope="scope">
                 <el-button v-hasPermi="['dortmund:return:monitor:stop']" type="text" size="mini"
@@ -466,7 +477,7 @@
           </header>
           <el-table :data="abnormalTasks" size="mini" border class="async-monitor-table"
             :row-class-name="abnormalTaskRowClass" empty-text="当前没有失败或租约异常的异步任务">
-            <el-table-column label="批次编码" prop="generationCode" min-width="180" show-overflow-tooltip />
+            <el-table-column label="批次编码" prop="generationCode" min-width="170" show-overflow-tooltip align="center" />
             <el-table-column label="状态" width="100" align="center">
               <template slot-scope="scope">
                 <el-tag size="mini" :type="isAsyncTaskStale(scope.row) ? 'warning' : 'danger'" effect="plain">
@@ -481,7 +492,8 @@
               <template slot-scope="scope">{{ formatDateTime(scope.row.finishedTime || scope.row.leaseExpireTime)
               }}</template>
             </el-table-column>
-            <el-table-column label="异常备注" prop="generationRemark" min-width="280" show-overflow-tooltip />
+            <el-table-column label="异常备注" prop="generationRemark" min-width="280" show-overflow-tooltip
+              class-name="dortmund-long-text-cell" align="left" />
             <el-table-column label="操作" width="84" align="center" fixed="right" class-name="dortmund-action-column">
               <template slot-scope="scope">
                 <el-button type="text" size="mini" @click="handleGenerationDetail(scope.row)">详情</el-button>
@@ -501,7 +513,7 @@
         :can-view-reason="hasRemarkQueryPermission" />
 
       <dortmund-odds-statistics-panel :rows="combinationDetail.oddsStatistics || []" title="组合倍率选择统计"
-        subtitle="逐场展示组合已选倍率、倍率快照与比赛赛果，数据由后端 SQL 聚合返回" />
+        subtitle="按比赛与倍率赛果去重合并，集中展示选择类型、倍率快照与来源组合" />
 
       <dortmund-actual-metrics-editor :combination="combinationDetail" :locked="Boolean(combinationDetail.planLinked)"
         @saved="handleActualMetricsSaved" />
@@ -537,11 +549,15 @@
     <dortmund-match-selector-modal :visible.sync="combinationMatchSelectorVisible"
       :selected-items="combinationMatch ? [combinationMatch] : []" @confirm="handleCombinationMatchConfirm" />
 
-    <return-history-drawer ref="historyDrawer" :visible.sync="historyVisible" :shifted="historyVisible && generationVisible"
-      @view-generation="handleGenerationDetail" @changed="handleGenerationChanged" />
-    <return-generation-drawer ref="generationDrawer" :visible.sync="generationVisible"
-      :generation-id="generationId" :seed="generationSeed" :level="2" @view-combination="handleGenerationCombination"
+    <return-history-drawer ref="historyDrawer" :visible.sync="historyVisible"
+      :shifted="historyVisible && generationVisible" @view-generation="handleGenerationDetail"
+      @changed="handleGenerationChanged" />
+    <return-generation-drawer ref="generationDrawer" :visible.sync="generationVisible" :generation-id="generationId"
+      :seed="generationSeed" :level="2" @view-combination="handleGenerationCombination"
       @changed="handleGenerationChanged" @closed="resetGenerationDrawer" />
+    <dortmund-linked-matches-drawer :visible.sync="combinationMatchesVisible" :matches="combinationMatchRows"
+      :loading="combinationMatchesLoading" :context-label="combinationMatchesContext" subtitle="查看该回报组合包含的比赛场次、赛果与倍率快照"
+      empty-text="该回报组合暂未关联比赛" />
   </div>
 </template>
 
@@ -575,6 +591,8 @@ import DortmundActualMetricsEditor
   from "@/views/fx67ll/dortmund/other/component/DortmundActualMetricsEditor/index";
 import DortmundOddsStatisticsPanel
   from "@/views/fx67ll/dortmund/other/component/DortmundOddsStatisticsPanel/index";
+import DortmundLinkedMatchesDrawer
+  from "@/views/fx67ll/dortmund/other/component/DortmundLinkedMatchesDrawer/index";
 import DortmundReturnImageUpload
   from "@/views/fx67ll/dortmund/other/component/DortmundReturnImageUpload/index";
 import ReturnAnalysisResult from "./components/ReturnAnalysisResult/index";
@@ -606,7 +624,7 @@ export default {
     ReturnHistoryDrawer, ReturnGenerationDrawer,
     DortmundDetailDrawer, DortmundDetailCard, DortmundActionButton,
     DortmundVerificationStatusTag, DortmundExportMenu, DortmundActualMetricsEditor,
-    DortmundOddsStatisticsPanel,
+    DortmundOddsStatisticsPanel, DortmundLinkedMatchesDrawer,
   },
   data() {
     return {
@@ -615,6 +633,10 @@ export default {
       generationId: null,
       generationSeed: {},
       combinationVisible: false,
+      combinationMatchesVisible: false,
+      combinationMatchesLoading: false,
+      combinationMatchRows: [],
+      combinationMatchesContext: "",
       combinationLoading: false,
       combinationDetail: {},
       combinationBatchSnapshot: {},
@@ -1319,7 +1341,10 @@ export default {
       this.setCombinationMatchRoute(null);
       this.handleCombinationQuery();
     },
-    openCombinationMatchQuery() {
+    openCombinationMatchQuery(event) {
+      if (event && event.target && event.target.closest && event.target.closest(".el-input__clear")) {
+        return;
+      }
       this.closeReturnDrawers();
       this.$nextTick(() => {
         this.combinationMatchSelectorVisible = true;
@@ -1512,6 +1537,52 @@ export default {
       if (!payload || !payload.combination) return;
       this.combinationBatchSnapshot = { ...(payload.batch || {}) };
       this.handleCombinationDetail(payload.combination, true);
+    },
+    // 场次列进入独立比赛清单抽屉；详情接口仅用于补齐列表快照缺失的比赛集合。
+    handleCombinationMatches(row) {
+      if (!row || !this.isPositiveId(row.combinationId)) {
+        this.$modal.msgWarning("该回报组合编号无效，请刷新列表后重试");
+        return;
+      }
+      this.combinationMatchesContext = `回报组合「${row.combinationTitle || row.combinationCode || row.combinationId}」`;
+      this.combinationMatchRows = this.extractCombinationMatches(row);
+      this.combinationMatchesVisible = true;
+      if (this.combinationMatchRows.length) {
+        this.combinationMatchesLoading = false;
+        return;
+      }
+      this.combinationMatchesLoading = true;
+      getCombination(row.combinationId).then((response) => {
+        this.combinationMatchRows = this.extractCombinationMatches(response && response.data);
+      }).catch(() => {
+        // 统一异常提示由请求拦截器处理，抽屉保留空态便于用户重试。
+      }).finally(() => {
+        this.combinationMatchesLoading = false;
+      });
+    },
+    // 兼容详情直出比赛集合与倍率统计快照两种返回结构，并按比赛主键去重。
+    extractCombinationMatches(source) {
+      const detail = source || {};
+      let matches = [];
+      if (Array.isArray(detail.matches)) {
+        matches = detail.matches;
+      } else if (Array.isArray(detail.matchList)) {
+        matches = detail.matchList;
+      } else if (Array.isArray(detail.oddsStatistics)) {
+        matches = detail.oddsStatistics;
+      }
+      const seen = new Set();
+      return matches.filter((match) => {
+        if (!match) return false;
+        const key = match.matchId ?? [
+          match.homeTeamName || "",
+          match.awayTeamName || "",
+          match.matchTime || "",
+        ].join("|");
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
     },
     handleCombinationDetail(row, preserveBatchContext = false) {
       if (!row || !this.isPositiveId(row.combinationId)) {
@@ -2007,28 +2078,76 @@ export default {
   }
 }
 
-.combination-match-count {
+.combination-match-trigger {
+  position: relative;
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  justify-content: center;
   min-width: 34px;
   min-height: 28px;
-  padding: 4px 10px;
+  padding: 4px 8px 4px 10px;
   margin: 0;
-  font-size: 14px;
+  overflow: hidden;
+  font-size: 13px;
   font-weight: 700;
   line-height: 1.2;
+  color: #23995a;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
   border-radius: 8px;
-  transition: color .18s ease, background-color .18s ease, box-shadow .18s ease;
+  transition: color .24s ease, background-color .24s ease, box-shadow .3s ease, transform .18s ease;
+
+  &::before {
+    position: absolute;
+    inset: 0;
+    content: "";
+    background: linear-gradient(120deg, transparent 20%, rgba(255, 255, 255, .8) 50%, transparent 80%);
+    opacity: 0;
+    transform: translateX(-110%);
+    transition: opacity .2s ease, transform .5s ease;
+  }
+
+  i {
+    font-size: 11px;
+    opacity: .55;
+    transform: translateX(-2px);
+    transition: opacity .22s ease, transform .28s cubic-bezier(.22, .8, .32, 1);
+  }
 
   &:hover {
+    color: #177b48;
     background: #e9f9f0;
-    box-shadow: 0 4px 10px rgba(46, 204, 113, .14);
+    box-shadow: 0 5px 13px rgba(46, 204, 113, .18), inset 0 0 0 1px #cdecdd;
+    transform: translateY(-2px);
+
+    &::before {
+      opacity: 1;
+      transform: translateX(110%);
+    }
+
+    i {
+      opacity: 1;
+      transform: translateX(0);
+    }
   }
 
-  &.is-empty {
-    color: #98a6a0;
-    background: transparent;
-    box-shadow: none;
-    transform: none;
+  &:active {
+    transform: translateY(0) scale(.95);
   }
+
+  &:focus-visible {
+    outline: 2px solid rgba(46, 204, 113, .28);
+    outline-offset: 2px;
+  }
+}
+
+.combination-match-count.is-empty {
+  color: #98a6a0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
 }
 
 .combination-empty {
@@ -3092,9 +3211,14 @@ export default {
   border-radius: 12px;
   box-shadow: 0 4px 12px rgba(46, 204, 113, 0.3);
 
-  &.is-amber {
+  &.is-warning {
     background: linear-gradient(135deg, #f5b85c 0%, #e69a2d 100%);
     box-shadow: 0 4px 12px rgba(230, 154, 45, 0.28);
+  }
+
+  &.is-danger {
+    background: linear-gradient(135deg, #f47979 0%, #e15454 100%);
+    box-shadow: 0 4px 12px rgba(225, 84, 84, 0.26);
   }
 }
 

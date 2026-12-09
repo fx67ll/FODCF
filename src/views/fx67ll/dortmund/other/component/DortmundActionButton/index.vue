@@ -177,11 +177,16 @@ export default {
     color: #287a57;
     background: #ecf9f2;
     border-color: #b9e1c9;
-    box-shadow: 0 3px 0 rgba(47, 132, 96, .12);
+    box-shadow: 0 5px 13px rgba(47, 132, 96, .2), 0 0 0 3px rgba(46, 204, 113, .08);
+    transform: translateY(-1px);
   }
 
   &:hover:not(:disabled) i {
-    transform: scale(1.18);
+    animation: dortmundAdoptConfirm .46s cubic-bezier(.22, .8, .32, 1.2) both;
+  }
+
+  &:hover:not(:disabled)::after {
+    animation: dortmundAdoptRipple .52s ease-out both;
   }
 }
 
@@ -210,10 +215,17 @@ export default {
     color: #9b4b49;
     background: #fcf1ef;
     border-color: #eccbc7;
+    box-shadow: 0 5px 13px rgba(164, 88, 86, .16);
+    transform: translateX(-1px);
   }
 
   &:hover:not(:disabled) i {
-    transform: rotate(90deg) scale(1.12);
+    animation: dortmundRejectDismiss .4s cubic-bezier(.34, 1.2, .64, 1) both;
+  }
+
+  &:hover:not(:disabled)::after {
+    opacity: .72;
+    transform: scale(1);
   }
 }
 
@@ -350,6 +362,56 @@ export default {
 
   70% {
     transform: rotate(9deg) scale(1.14);
+  }
+}
+
+@keyframes dortmundAdoptConfirm {
+  0% {
+    transform: scale(.78) rotate(-8deg);
+  }
+
+  42% {
+    transform: scale(1.28) rotate(5deg);
+  }
+
+  68% {
+    transform: scale(.96) rotate(-2deg);
+  }
+
+  100% {
+    transform: scale(1.12) rotate(0);
+  }
+}
+
+@keyframes dortmundAdoptRipple {
+  0% {
+    opacity: .82;
+    transform: scale(.58);
+    box-shadow: 0 0 0 0 rgba(46, 204, 113, .28);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.18);
+    box-shadow: 0 0 0 7px rgba(46, 204, 113, 0);
+  }
+}
+
+@keyframes dortmundRejectDismiss {
+  0% {
+    transform: rotate(0) scale(1);
+  }
+
+  28% {
+    transform: translateX(-2px) rotate(-11deg) scale(.92);
+  }
+
+  62% {
+    transform: translateX(2px) rotate(8deg) scale(1.1);
+  }
+
+  100% {
+    transform: translateX(1px) rotate(90deg) scale(1.02);
   }
 }
 

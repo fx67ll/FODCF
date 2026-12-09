@@ -1083,9 +1083,9 @@ export default {
     position: relative;
     overflow: hidden;
     color: #fff !important;
-    background: linear-gradient(135deg, #57a8ff 0%, #409eff 56%, #348ff0 100%) !important;
-    border-color: #409eff !important;
-    box-shadow: 0 6px 15px rgba(64, 158, 255, .2);
+    background: linear-gradient(135deg, #4bdd8b 0%, #2ecc71 56%, #27ad60 100%) !important;
+    border-color: #2ecc71 !important;
+    box-shadow: 0 6px 15px rgba(46, 204, 113, .2);
 
     &::after {
       position: absolute;
@@ -1105,9 +1105,9 @@ export default {
     &:hover,
     &:focus {
       color: #fff !important;
-      background: linear-gradient(135deg, #68b2ff 0%, #4aa7ff 56%, #3b98f5 100%) !important;
-      border-color: #66b1ff !important;
-      box-shadow: 0 7px 16px rgba(64, 158, 255, .26);
+      background: linear-gradient(135deg, #67e19a 0%, #3fd47f 56%, #2fbf6a 100%) !important;
+      border-color: #4bdd8b !important;
+      box-shadow: 0 7px 16px rgba(46, 204, 113, .26);
     }
 
     &:hover:not(.is-disabled)::after,
@@ -1122,8 +1122,8 @@ export default {
 
     &.is-disabled {
       color: #fff !important;
-      background: #a0cfff !important;
-      border-color: #a0cfff !important;
+      background: #b8ebcd !important;
+      border-color: #b8ebcd !important;
       box-shadow: none;
     }
   }

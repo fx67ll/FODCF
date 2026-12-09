@@ -78,7 +78,7 @@ export default {
     },
     clearable: {
       type: Boolean,
-      default: true,
+      default: false,
     },
     placeholder: {
       type: String,

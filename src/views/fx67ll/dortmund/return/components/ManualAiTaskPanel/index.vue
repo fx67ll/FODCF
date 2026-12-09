@@ -9,9 +9,9 @@
         </div>
       </div>
       <div class="manual-actions">
-        <el-button type="primary" plain size="mini" icon="el-icon-document-copy"
+        <el-button type="info" plain size="mini" icon="el-icon-document-copy"
           @click="openTemplateTab('task-fields')">字段与模板</el-button>
-        <el-button type="info" plain size="mini" icon="el-icon-chat-line-square"
+        <el-button type="danger" plain size="mini" icon="el-icon-chat-line-square"
           @click="openTemplateTab('prompt')">AI提示词</el-button>
         <el-button type="warning" plain size="mini" icon="el-icon-download" :loading="taskLoading"
           @click="handleExportTask">导出处理任务</el-button>

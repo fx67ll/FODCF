@@ -43,11 +43,13 @@
         <strong>逐场证据覆盖</strong>
         <span>对照规划查询、已提交证据、检索证据和候选使用次数，定位输入缺口或异常偏置。</span>
       </div>
-      <el-table :data="coverageRows" size="mini" border max-height="320" class="wf-coverage-table"
+      <el-table :data="coverageRows" size="mini" border max-height="1000" class="wf-coverage-table"
         empty-text="暂无比赛覆盖数据">
-        <el-table-column label="比赛" prop="matchLabel" width="320" show-overflow-tooltip />
-        <el-table-column label="球队标签" prop="teamTags" width="262" show-overflow-tooltip />
-        <el-table-column label="规划查询" width="100" align="center">
+        <el-table-column label="比赛" prop="matchLabel" width="280" show-overflow-tooltip
+          class-name="dortmund-long-text-cell" align="left" />
+        <el-table-column label="球队标签" prop="teamTags" width="197" show-overflow-tooltip
+          class-name="dortmund-long-text-cell" align="left" />
+        <el-table-column label="规划查询" width="90" align="center">
           <template slot-scope="scope">
             <el-tag :type="scope.row.plannedQueries ? 'success' : 'info'" size="mini">
               {{ scope.row.plannedQueries }}
@@ -55,13 +57,14 @@
           </template>
         </el-table-column>
         <el-table-column label="已提交证据" prop="suppliedEvidence" width="100" align="center" />
-        <el-table-column label="检索证据" prop="retrievedEvidence" width="100" align="center" />
-        <el-table-column label="候选使用" width="100" align="center">
+        <el-table-column label="检索证据" prop="retrievedEvidence" width="90" align="center" />
+        <el-table-column label="候选使用" width="90" align="center">
           <template slot-scope="scope">
             <span :class="{ 'wf-usage-hot': scope.row.candidateUsage > 0 }">{{ scope.row.candidateUsage }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="规划目的" prop="queryPurpose" width="120" show-overflow-tooltip />
+        <el-table-column label="规划目的" prop="queryPurpose" width="110" show-overflow-tooltip
+          class-name="dortmund-long-text-cell" align="left" />
       </el-table>
     </div>
 

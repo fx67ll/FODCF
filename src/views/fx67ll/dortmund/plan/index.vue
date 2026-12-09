@@ -13,12 +13,20 @@
                 @keyup.enter.native="handleQuery" />
             </el-form-item>
             <el-form-item v-if="isMoreQuery" label="回报组合" prop="combinationId">
-              <el-input :value="formatSelectedCombination(selectedCombination)" class="dortmund-clickable-input"
-                readonly placeholder="请选择关联回报组合" @click.native="combinationSelectorVisible = true" />
+              <el-tooltip :disabled="!selectedCombination" :content="formatSelectedCombination(selectedCombination)"
+                placement="top" popper-class="dortmund-theme-popper">
+                <el-input :value="formatSelectedCombination(selectedCombination)" class="dortmund-clickable-input"
+                  readonly clearable placeholder="请选择关联回报组合" @click.native="openSelector('combination', $event)"
+                  @clear="clearSelectedCombination" />
+              </el-tooltip>
             </el-form-item>
             <el-form-item v-if="isMoreQuery" label="关联比赛" prop="matchId">
-              <el-input :value="formatSelectedMatch(selectedMatch)" class="dortmund-clickable-input" readonly
-                placeholder="请选择关联比赛" @click.native="matchSelectorVisible = true" />
+              <el-tooltip :disabled="!selectedMatch" :content="formatSelectedMatch(selectedMatch)" placement="top"
+                popper-class="dortmund-theme-popper">
+                <el-input :value="formatSelectedMatch(selectedMatch)" class="dortmund-clickable-input" readonly
+                  clearable placeholder="请选择关联比赛" @click.native="openSelector('match', $event)"
+                  @clear="clearSelectedMatch" />
+              </el-tooltip>
             </el-form-item>
             <el-form-item label="创建时间">
               <el-date-picker v-model="daterangeCreateTime" style="width: 360px" value-format="yyyy-MM-dd HH:mm:ss"
@@ -82,9 +90,9 @@
       </div>
 
       <!-- 编写场景：创建/修改共用整页（组件内持有表单副本与当场新建面板） -->
-      <plan-edit-scene key="edit" v-else-if="pageScene === 'edit'" :edit-mode="editMode" :initial-form="editForm"
-        :readonly-matches="readonlyMatchList" :edit-loading="editLoading" :submitting="submitting"
-        @back="handleSceneBack" @save="handleSceneSave" />
+      <plan-edit-scene :key="planEditSceneKey" v-else-if="pageScene === 'edit'" :edit-mode="editMode"
+        :initial-form="editForm" :readonly-matches="readonlyMatchList" :edit-loading="editLoading"
+        :submitting="submitting" @back="handleSceneBack" @save="handleSceneSave" @reload="handleReloadPlan" />
 
     </transition>
 
@@ -98,8 +106,8 @@
       @confirm="handleMatchSelectorConfirm" />
 
     <!-- 列表数量列复用方案详情中的比赛与回报组合下钻视图。 -->
-    <dortmund-plan-matches-drawer :visible.sync="planMatchesVisible" :matches="planMatches"
-      :plan-label="planDrawerLabel" />
+    <dortmund-linked-matches-drawer :visible.sync="planMatchesVisible" :matches="planMatches"
+      :context-label="planMatchesContextLabel" subtitle="查看当前方案关联比赛、赛果与倍率快照" empty-text="当前方案暂未关联比赛" />
     <dortmund-adopted-combinations-drawer :visible.sync="planCombinationsVisible" :combination-ids="planCombinationIds"
       :plan-label="planDrawerLabel" />
   </div>
@@ -113,7 +121,8 @@ import { resolveRoutePathByComponent, resolveRoutePathByMenuComponent } from "@/
 
 import DortmundCombinationSelectorModal from "@/views/fx67ll/dortmund/other/component/DortmundCombinationSelectorModal/index";
 import DortmundMatchSelectorModal from "@/views/fx67ll/dortmund/other/component/DortmundMatchSelectorModal/index";
-import DortmundPlanMatchesDrawer from "@/views/fx67ll/dortmund/other/component/DortmundPlanMatchesDrawer/index";
+import DortmundLinkedMatchesDrawer
+  from "@/views/fx67ll/dortmund/other/component/DortmundLinkedMatchesDrawer/index";
 import DortmundAdoptedCombinationsDrawer
   from "@/views/fx67ll/dortmund/other/component/DortmundAdoptedCombinationsDrawer/index";
 import DortmundExportMenu from "@/views/fx67ll/dortmund/other/component/DortmundExportMenu/index";
@@ -137,7 +146,7 @@ export default {
   name: "Plan",
   components: {
     ViewSwitch, PlanCardPane, PlanListPane, PlanEditScene, PlanDetailDrawer, DortmundCombinationSelectorModal,
-    DortmundMatchSelectorModal, DortmundPlanMatchesDrawer, DortmundAdoptedCombinationsDrawer, DortmundExportMenu
+    DortmundMatchSelectorModal, DortmundLinkedMatchesDrawer, DortmundAdoptedCombinationsDrawer, DortmundExportMenu
   },
   mixins: [filterAutoQuery],
   data() {
@@ -148,6 +157,8 @@ export default {
       viewMode: "card",
       // 编写场景模式（add新增 update修改）
       editMode: "add",
+      // 修改场景点击“初始化修改”后递增，强制重建编辑组件并彻底清理旧表单、明细与校验状态。
+      planEditSceneKey: 0,
       // 遮罩层
       loading: true,
       // 编写场景表单遮罩层
@@ -214,6 +225,9 @@ export default {
     // 方案计划摘要仅对授权用户开放
     hasSummaryPermission() {
       return checkPermi(["dortmund:plan:summary"]);
+    },
+    planMatchesContextLabel() {
+      return this.planDrawerLabel ? `方案「${this.planDrawerLabel}」` : "当前方案";
     },
   },
   created() {
@@ -289,30 +303,50 @@ export default {
       this.queryParams.beginUpdateTime = null;
       this.queryParams.endUpdateTime = null;
     },
-    // 有效数据窗口固定回看7天，天数集中维护在模块公共配置中。
+    // 有效数据窗口按自然日计算，包含今天在内的最近7天，天数集中维护在模块公共配置中。
     buildValidCreateTimeRange() {
-      const end = new Date();
-      const start = new Date(end.getTime()
-        - DORTMUND_PLAN_QUERY_CONFIG.validDataWindowDays * 24 * 60 * 60 * 1000);
+      const now = new Date();
+      // 结束边界必须取当天 23:59:59，不能取浏览器当前时刻：浏览器与数据库时钟或时区不一致时，
+      // 当天稍后写入的记录会晚于当前时刻，导致接口正常返回空列表。
+      const start = new Date(now.getFullYear(), now.getMonth(),
+        now.getDate() - DORTMUND_PLAN_QUERY_CONFIG.validDataWindowDays + 1, 0, 0, 0);
+      const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
       return [
         this.parseTime(start, "{y}-{m}-{d} {h}:{i}:{s}"),
         this.parseTime(end, "{y}-{m}-{d} {h}:{i}:{s}"),
       ];
     },
+    // 日期范围统一解析为两个字符串，兼容 Date、字符串和空数组，避免把非数组值按下标截断成错误参数。
+    normalizeDateRange(range) {
+      if (!Array.isArray(range) || range.length !== 2) {
+        return [null, null];
+      }
+      const normalizeValue = (value) => {
+        if (value instanceof Date) {
+          return this.parseTime(value, "{y}-{m}-{d} {h}:{i}:{s}");
+        }
+        const text = value == null ? "" : String(value).trim();
+        return text || null;
+      };
+      return [normalizeValue(range[0]), normalizeValue(range[1])];
+    },
+    // 只在起止时间都有效时写入查询模型，空值或单边范围不参与服务端筛选。
+    applyDateRangeParams(range, beginKey, endKey) {
+      const [beginTime, endTime] = this.normalizeDateRange(range);
+      if (!beginTime || !endTime) {
+        return;
+      }
+      this.queryParams[beginKey] = beginTime;
+      this.queryParams[endKey] = endTime;
+    },
     /** 查询方案计划列表 */
     getList() {
       this.loading = true;
       this.clearDateQueryParams();
-      if (null != this.daterangeCreateTime && "" != this.daterangeCreateTime) {
-        this.queryParams.beginCreateTime = this.daterangeCreateTime[0];
-        this.queryParams.endCreateTime = this.daterangeCreateTime[1];
-      }
-      if (null != this.daterangeUpdateTime && "" != this.daterangeUpdateTime) {
-        this.queryParams.beginUpdateTime = this.daterangeUpdateTime[0];
-        this.queryParams.endUpdateTime = this.daterangeUpdateTime[1];
-      }
+      this.applyDateRangeParams(this.daterangeCreateTime, "beginCreateTime", "endCreateTime");
+      this.applyDateRangeParams(this.daterangeUpdateTime, "beginUpdateTime", "endUpdateTime");
       listPlan(this.queryParams).then(response => {
-        this.planList = this.formatObjectArrayNullProperty(response.rows || []);
+        this.planList = this.normalizePlanRows(response.rows);
         this.total = response.total || 0;
       }).catch(() => {
         // 列表加载失败时清空旧数据，避免筛选条件与残留结果不一致
@@ -321,6 +355,16 @@ export default {
       }).finally(() => {
         this.loading = false;
       });
+    },
+    // 列表里的比赛、组合与倍率统计均为数组契约，统一在入口归一，避免空值被格式化为短横线。
+    normalizePlanRows(rows) {
+      return (Array.isArray(rows) ? rows : []).map((row) => ({
+        ...row,
+        matches: Array.isArray(row.matches) ? row.matches : [],
+        combinationIds: Array.isArray(row.combinationIds) ? row.combinationIds : [],
+        manualCombinations: Array.isArray(row.manualCombinations) ? row.manualCombinations : [],
+        oddsStatistics: Array.isArray(row.oddsStatistics) ? row.oddsStatistics : [],
+      }));
     },
     /** 高级搜索按钮操作 */
     handleMoreQuery() {
@@ -369,6 +413,27 @@ export default {
       this.queryParams.combinationId = combination ? combination.combinationId : null;
       this.handleQuery();
     },
+    // 选择器输入框统一打开侧弹窗；清除图标点击不触发展开。
+    openSelector(kind, event) {
+      if (event && event.target && event.target.closest && event.target.closest(".el-input__clear")) {
+        return;
+      }
+      if (kind === "combination") {
+        this.combinationSelectorVisible = true;
+      } else {
+        this.matchSelectorVisible = true;
+      }
+    },
+    clearSelectedCombination() {
+      this.selectedCombination = null;
+      this.queryParams.combinationId = null;
+      this.handleQuery();
+    },
+    clearSelectedMatch() {
+      this.selectedMatch = null;
+      this.queryParams.matchId = null;
+      this.handleQuery();
+    },
     formatSelectedMatch(match) {
       const matchTime = this.parseTime(match?.matchTime, "{y}-{m}-{d} {h}:{i}:{s}");
       const teams = [match?.homeTeamName, match?.awayTeamName].filter(Boolean).join(" vs ");
@@ -381,13 +446,13 @@ export default {
     },
     // 关联比赛数量列：复用方案详情的比赛列表抽屉，不重复请求详情。
     handleViewPlanMatches(row) {
-      this.planMatches = (row && row.matches) || [];
+      this.planMatches = Array.isArray(row && row.matches) ? row.matches : [];
       this.planDrawerLabel = (row && row.planContent) || "";
       this.planMatchesVisible = true;
     },
     // 关联组合数量列：复用比赛记录中的已采用组合抽屉的按主键查询模式。
     handleViewPlanCombinations(row) {
-      this.planCombinationIds = (row && row.combinationIds) || [];
+      this.planCombinationIds = Array.isArray(row && row.combinationIds) ? row.combinationIds : [];
       this.planDrawerLabel = (row && row.planContent) || "";
       this.planCombinationsVisible = true;
     },
@@ -410,13 +475,13 @@ export default {
       this.$router.push({ path: PLAN_EDIT_ROUTE_PATH, query: { planId: String(planId), instance } });
     },
     // 独立标签页内拉取详情并填充编写场景，复用与列表修改一致的数据映射。
-    loadPlanForEdit(planId) {
+    loadPlanForEdit(planId, options = {}) {
       this.editMode = "update";
       this.resetEditScene();
       this.editLoading = true;
       getPlan(planId).then(response => {
         const detail = response.data || {};
-        this.readonlyMatchList = detail.matches || [];
+        this.readonlyMatchList = Array.isArray(detail.matches) ? detail.matches : [];
         // 从详情中挑选允许修改的字段构建初始表单，后台字段不进入可编辑控件
         this.editForm = {
           planId: detail.planId,
@@ -428,17 +493,29 @@ export default {
           planActualOdds: detail.planActualOdds,
           planActualReturn: detail.planActualReturn,
           planRemark: detail.planRemark,
-          combinationIds: detail.combinationIds || [],
-          manualCombinations: detail.manualCombinations || [],
+          combinationIds: Array.isArray(detail.combinationIds) ? detail.combinationIds : [],
+          manualCombinations: Array.isArray(detail.manualCombinations) ? detail.manualCombinations : [],
           summaryUpdateFlag: detail.summaryUpdateFlag || "Y",
           summaryContent: detail.summaryContent || null,
         };
+        if (options.remount) {
+          this.planEditSceneKey += 1;
+        }
         this.pageScene = "edit";
       }).catch(() => {
         this.$modal.msgWarning("方案计划加载失败，请返回总览后重试");
       }).finally(() => {
         this.editLoading = false;
       });
+    },
+    // 初始化修改：重新读取服务端已保存版本并以新 key 重挂编辑场景，确保回显完全来自持久化数据。
+    handleReloadPlan() {
+      const planId = this.editForm && this.editForm.planId;
+      if (!planId) {
+        this.$modal.msgWarning("当前方案缺少有效编号，无法重新加载");
+        return;
+      }
+      this.loadPlanForEdit(planId, { remount: true });
     },
     /** 详情按钮操作：打开只读侧边抽屉并拉取完整详情 */
     handleReview(row) {

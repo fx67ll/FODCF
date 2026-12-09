@@ -62,7 +62,7 @@
               <template slot="label">
                 <dortmund-form-label label="权重" tip="选填；0.0000-1.0000，最多4位小数；留空按1.0000处理" />
               </template>
-              <el-input v-model="form[row.weightField]" :disabled="disabled" placeholder="空默认 1.0000" />
+              <el-input v-model="form[row.weightField]" :disabled="disabled" clearable placeholder="空默认 1.0000" />
             </el-form-item>
           </div>
         </div>
@@ -80,7 +80,7 @@
           <dortmund-form-label label="其他说明" tip="选填；最多1023个字符" />
         </template>
         <el-input v-model="form.oddsRemark" type="textarea" :rows="3" :maxlength="limits.oddsRemark" show-word-limit
-          :disabled="disabled" placeholder="请输入其他说明（可空）" />
+          clearable :disabled="disabled" placeholder="请输入其他说明（可空）" />
       </el-form-item>
     </div>
   </div>

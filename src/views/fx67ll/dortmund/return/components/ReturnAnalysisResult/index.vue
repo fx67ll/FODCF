@@ -336,6 +336,7 @@ export default {
 .return-analysis-result {
   width: 100%;
   min-width: 0;
+  margin-top: 14px;
 }
 
 .result-hero {

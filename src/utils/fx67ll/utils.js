@@ -1,7 +1,10 @@
 import moment from "moment";
 
-// 将对象数组中每一个对象属性值为 null 的属性值设置为 '-'
+// 将对象数组中每一个对象属性值为 null 的属性值设置为 '-'，数组与普通对象保持原有结构
 export function formatObjectArrayNullProperty(arr, isNeedNumZero) {
+  if (!Array.isArray(arr)) {
+    return [];
+  }
   // 创建一个新的数组，用于存储处理后的对象
   var newArr = [];
   // 遍历原数组中的每个对象
@@ -10,7 +13,12 @@ export function formatObjectArrayNullProperty(arr, isNeedNumZero) {
     // 遍历当前对象的属性
     for (var key in arr[i]) {
       // 检查属性值是否为 null
-      if (arr[i].hasOwnProperty(key) && !arr[i][key]) {
+      if (
+        arr[i].hasOwnProperty(key) &&
+        !arr[i][key] &&
+        !Array.isArray(arr[i][key]) &&
+        !(arr[i][key] !== null && typeof arr[i][key] === "object")
+      ) {
         // 将属性值为 null 的属性设置为 '-'
         const isNeedNumZero = isNeedNumZero || false;
         newObj[key] = isNeedNumZero ? 0 : "-";

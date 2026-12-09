@@ -88,7 +88,7 @@ export default {
         infoPointType: initial.infoPointType || "T",
         seasonId: initial.seasonId || null,
         seasonName: initial.seasonName || null,
-        teamIds: [...(initial.teamIds || [])],
+        teamIds: [...(Array.isArray(initial.teamIds) ? initial.teamIds : [])],
         pointTitle: initial.pointTitle || null,
         pointContent: initial.pointContent || null,
         sourceName: initial.sourceName || null,
@@ -102,14 +102,15 @@ export default {
       };
     },
     buildSelectedTeams() {
-      const rels = (this.initialForm && this.initialForm.teamRels) || [];
+      const rels = Array.isArray(this.initialForm && this.initialForm.teamRels)
+        ? this.initialForm.teamRels : [];
       return rels.filter((rel) => rel.relationStatus === "0").map((rel) => ({
         teamId: rel.teamId,
         teamName: rel.teamName || `球队 ${rel.teamId}`,
       }));
     },
     handleTeamSelectorConfirm(teams) {
-      this.selectedTeams = teams || [];
+      this.selectedTeams = Array.isArray(teams) ? teams : [];
       this.editForm.teamIds = this.selectedTeams.map((team) => team.teamId);
     },
     handleBackToList() {
@@ -123,7 +124,7 @@ export default {
           ...data,
           infoPointType: "T",
           seasonId: this.editForm.seasonId,
-          teamIds: this.editForm.teamIds || [],
+          teamIds: Array.isArray(this.editForm.teamIds) ? this.editForm.teamIds : [],
         };
       }
       return {

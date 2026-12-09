@@ -12,8 +12,8 @@
 
     <el-table :data="rows" size="small" class="adopted-combination-table" row-key="combinationId"
       :empty-text="emptyText">
-      <el-table-column label="回报组合标题" prop="combinationTitle" minWidth="300" align="center" header-align="center"
-        show-overflow-tooltip>
+      <el-table-column label="回报组合标题" prop="combinationTitle" minWidth="300" align="left" header-align="left"
+        show-overflow-tooltip class-name="dortmund-long-text-cell">
         <template slot-scope="scope">
           <span v-if="scope.row.combinationTitle" class="adopted-combination-title" role="button" tabindex="0"
             :title="scope.row.combinationTitle" @click.stop="handleDetail(scope.row)"
@@ -252,6 +252,7 @@ export default {
   gap: 12px;
   align-items: flex-start;
   padding: 13px 15px;
+  margin-top: 12px;
   margin-bottom: 14px;
   color: #52615a;
   background: #f2fbf6;

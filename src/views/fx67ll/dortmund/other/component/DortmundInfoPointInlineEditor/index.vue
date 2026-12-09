@@ -10,13 +10,16 @@
     </div>
 
     <el-table v-loading="loading" :data="rows" size="small" empty-text="暂无关联信息点">
-      <el-table-column label="标题" prop="pointTitle" min-width="170" show-overflow-tooltip />
-      <el-table-column label="内容" prop="pointContent" min-width="220" show-overflow-tooltip />
-      <el-table-column label="来源" prop="sourceName" min-width="130" show-overflow-tooltip />
+      <el-table-column label="标题" prop="pointTitle" min-width="170" show-overflow-tooltip
+        class-name="dortmund-long-text-cell" align="left" />
+      <el-table-column label="内容" prop="pointContent" min-width="220" show-overflow-tooltip
+        class-name="dortmund-long-text-cell" align="left" />
+      <el-table-column label="来源" prop="sourceName" min-width="130" show-overflow-tooltip
+        class-name="dortmund-long-text-cell" align="left" />
       <el-table-column label="生效时间" align="center" prop="effectiveStartTime" width="150"
         class-name="dortmund-nowrap-cell">
         <template slot-scope="scope">{{ parseTime(scope.row.effectiveStartTime, "{y}-{m}-{d} {h}:{i}:{s}") || "-"
-        }}</template>
+          }}</template>
       </el-table-column>
       <el-table-column label="状态" align="center" prop="pointStatus" width="100">
         <template slot-scope="scope">
@@ -165,7 +168,7 @@ export default {
       };
       getInfoPoint(row.infoPointId).then((response) => {
         const detail = response.data || {};
-        const activeRels = detail.teamRels || [];
+        const activeRels = Array.isArray(detail.teamRels) ? detail.teamRels : [];
         this.form = { ...row, ...detail, teamIds: activeRels.map((rel) => rel.teamId) };
         this.selectedTeams = activeRels.map((rel) => ({
           teamId: rel.teamId,

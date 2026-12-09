@@ -1,8 +1,8 @@
 <template>
   <!-- 方案计划只读详情抽屉（数据由父页面拉取，摘要操作仍在抽屉底部完成） -->
   <dortmund-detail-drawer :visible.sync="drawerVisible" title="方案计划详情" :subtitle="'查看方案正文、关联比赛与摘要操作'"
-    icon="el-icon-notebook-2" tone="green" size="900px" :loading="reviewLoading" feature="plan"
-    :shifted="combinationDetailVisible || matchDetailVisible || manualDetailVisible">
+    icon="el-icon-notebook-2" tone="green" size="950px" :loading="reviewLoading" feature="plan"
+    :shifted="combinationDetailVisible || matchDetailVisible || manualDetailVisible || statsMatchDetailVisible || matchListVisible">
     <dortmund-detail-card title="方案内容" icon="el-icon-document" tone="green">
       <div class="plan-detail-metric-groups">
         <section v-for="group in planMetricGroups" :key="group.key" class="plan-detail-metric-group"
@@ -42,30 +42,40 @@
       </section>
     </dortmund-detail-card>
 
-    <dortmund-odds-statistics-panel :rows="detailModel.oddsStatistics || []" show-combination title="方案倍率选择统计"
-      subtitle=" SQL 聚合所有关联回报组合中的逐场倍率选择与赛果，不新增统计字段" />
+    <dortmund-odds-statistics-panel :rows="oddsStatisticsRows" :manual-combination-ids="manualCombinationIds"
+      show-combination interactive title="方案倍率选择统计" subtitle="按比赛与倍率赛果去重合并关联组合及手动补充组合的逐场选择，展示倍率快照与来源组合"
+      @match-click="openStatsMatchDetail" @combination-click="openStatsCombinationDetail"
+      @manual-combination-click="openStatsManualCombinationDetail" />
 
-    <dortmund-detail-card title="关联比赛" icon="el-icon-football" tone="green"
-      :subtitle="`共 ${(detailModel.matches || []).length} 场`">
-      <dortmund-plan-linked-matches-table :matches="detailModel.matches || []" :level="1"
+    <dortmund-detail-card title="关联比赛" icon="el-icon-football" tone="green" :subtitle="`共 ${detailMatches.length} 场`">
+      <dortmund-plan-linked-matches-table :matches="detailMatches" :level="1"
         @detail-change="matchDetailVisible = $event" />
     </dortmund-detail-card>
 
     <dortmund-detail-card title="关联回报组合" icon="el-icon-connection" tone="green"
       :subtitle="`共 ${combinationRows.length} 条`">
       <template slot="extra">
-        <dortmund-verification-status-tag v-if="detailModel.combinationIds && detailModel.combinationIds.length"
+        <dortmund-verification-status-tag v-if="combinationIds.length"
           :status="detailModel.combinationVerificationStatus" />
       </template>
       <el-table :data="combinationRows" v-loading="combinationLoading" size="small" empty-text="暂无关联回报组合"
         class="plan-linked-table">
-        <el-table-column label="回报组合标题" prop="combinationTitle" min-width="170" show-overflow-tooltip />
-        <el-table-column label="组合倍率" prop="combinedOdds" width="94" align="center" />
+        <el-table-column label="回报组合标题" prop="combinationTitle" min-width="230" show-overflow-tooltip
+          class-name="dortmund-long-text-cell" align="left" />
+        <el-table-column label="组合倍率" prop="combinedOdds" width="100" align="center" />
         <el-table-column label="预计回报" prop="estimatedReturn" width="110" align="center">
           <template slot-scope="scope">{{ formatMoneyDisplay(scope.row.estimatedReturn) }}</template>
         </el-table-column>
-        <el-table-column label="场次" prop="matchCount" width="78" align="center" />
-        <el-table-column label="核验状态" prop="verificationStatus" width="104" align="center">
+        <el-table-column label="场次" prop="matchCount" width="80" align="center">
+          <template slot-scope="scope">
+            <button v-if="scope.row.matchCount > 0" type="button" class="plan-match-count-button"
+              :title="`查看组合内 ${scope.row.matchCount} 场比赛`" @click.stop="openMatchList(scope.row)">
+              {{ scope.row.matchCount }}
+            </button>
+            <span v-else class="plan-match-count-zero">0</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="核验状态" prop="verificationStatus" width="100" align="center">
           <template slot-scope="scope">
             <dortmund-verification-status-tag :status="scope.row.verificationStatus" />
           </template>
@@ -85,7 +95,8 @@
     <dortmund-detail-card title="手动补充回报组合" icon="el-icon-magic-stick" tone="green"
       :subtitle="`共 ${manualCombinationRows.length} 条，参与方案六项指标汇总`">
       <el-table :data="manualCombinationRows" size="small" empty-text="暂无手动补充回报组合" class="plan-linked-table">
-        <el-table-column label="组合标题" prop="combinationTitle" min-width="160" show-overflow-tooltip />
+        <el-table-column label="组合标题" prop="combinationTitle" min-width="160" show-overflow-tooltip
+          class-name="dortmund-long-text-cell" align="left" />
         <el-table-column label="组合倍率" prop="combinedOdds" width="92" align="center" />
         <el-table-column label="预计回报" width="104" align="center">
           <template slot-scope="scope">{{ formatMoneyDisplay(scope.row.estimatedReturn) }}</template>
@@ -94,7 +105,13 @@
           <template slot-scope="scope">{{ formatMoneyDisplay(scope.row.actualReturn) }}</template>
         </el-table-column>
         <el-table-column label="场次" width="72" align="center">
-          <template slot-scope="scope">{{ (scope.row.matches || []).length }}</template>
+          <template slot-scope="scope">
+            <button v-if="countRowMatches(scope.row)" type="button" class="plan-match-count-button"
+              :title="`查看组合内 ${countRowMatches(scope.row)} 场比赛`" @click.stop="openMatchList(scope.row)">
+              {{ countRowMatches(scope.row) }}
+            </button>
+            <span v-else class="plan-match-count-zero">0</span>
+          </template>
         </el-table-column>
         <el-table-column label="凭证" width="72" align="center">
           <template slot-scope="scope">{{ countManualImages(scope.row) }} 张</template>
@@ -109,6 +126,11 @@
     </dortmund-detail-card>
     <dortmund-return-combination-detail-drawer :visible.sync="combinationDetailVisible"
       :combination-id="selectedCombinationId" :snapshot="selectedCombination" :level="2" />
+    <dortmund-match-detail-drawer :visible.sync="statsMatchDetailVisible" :match-id="statsMatchId"
+      :snapshot="statsMatchSnapshot" :level="2" />
+    <dortmund-linked-matches-drawer :visible.sync="matchListVisible" :matches="matchListRows"
+      :loading="matchListLoading" :context-label="matchListContext" :level="2" subtitle="查看该回报组合包含的比赛场次、赛果与倍率快照"
+      empty-text="该回报组合暂未关联比赛" />
     <dortmund-manual-combination-drawer :visible.sync="manualDetailVisible" mode="view" :plan-id="detailModel.planId"
       :combination="selectedManualCombination" />
     <template slot="footer">
@@ -125,6 +147,7 @@ import DortmundDetailCard from "@/views/fx67ll/dortmund/other/component/Dortmund
 import DortmundPlanLinkedMatchesTable
   from "@/views/fx67ll/dortmund/other/component/DortmundPlanLinkedMatchesTable/index";
 import DortmundReturnCombinationDetailDrawer from "@/views/fx67ll/dortmund/other/component/DortmundReturnCombinationDetailDrawer/index";
+import DortmundMatchDetailDrawer from "@/views/fx67ll/dortmund/other/component/DortmundMatchDetailDrawer/index";
 import DortmundVerificationStatusTag
   from "@/views/fx67ll/dortmund/other/component/DortmundVerificationStatusTag/index";
 import DortmundActionButton from "@/views/fx67ll/dortmund/other/component/DortmundActionButton/index";
@@ -132,6 +155,8 @@ import DortmundOddsStatisticsPanel
   from "@/views/fx67ll/dortmund/other/component/DortmundOddsStatisticsPanel/index";
 import DortmundManualCombinationDrawer
   from "@/views/fx67ll/dortmund/other/component/DortmundManualCombinationDrawer/index";
+import DortmundLinkedMatchesDrawer
+  from "@/views/fx67ll/dortmund/other/component/DortmundLinkedMatchesDrawer/index";
 import { getCombination, verifyCombination } from "@/api/fx67ll/dortmund/returnCombination";
 import { formatMoneyDisplay } from "@/utils/fx67ll/utils";
 import { formatAuditActor } from "@/views/fx67ll/dortmund/other/utils/audit";
@@ -144,10 +169,12 @@ export default {
     DortmundDetailCard,
     DortmundPlanLinkedMatchesTable,
     DortmundReturnCombinationDetailDrawer,
+    DortmundMatchDetailDrawer,
     DortmundVerificationStatusTag,
     DortmundActionButton,
     DortmundOddsStatisticsPanel,
     DortmundManualCombinationDrawer,
+    DortmundLinkedMatchesDrawer,
   },
   data() {
     return {
@@ -160,6 +187,13 @@ export default {
       manualDetailVisible: false,
       selectedManualCombination: {},
       matchDetailVisible: false,
+      matchListVisible: false,
+      matchListLoading: false,
+      matchListRows: [],
+      matchListContext: "",
+      statsMatchDetailVisible: false,
+      statsMatchId: null,
+      statsMatchSnapshot: {},
       verifyingId: null,
     };
   },
@@ -184,15 +218,29 @@ export default {
         { key: 'actual', title: '实际口径', note: '结算后的真实数据', icon: 'el-icon-finished', items: this.planActualMetrics },
       ];
     },
+    // 列表快照可能由旧版空值格式化逻辑把集合字段写成短横线，详情展示统一还原为数组。
+    detailMatches() {
+      return Array.isArray(this.detailModel.matches) ? this.detailModel.matches : [];
+    },
+    oddsStatisticsRows() {
+      return Array.isArray(this.detailModel.oddsStatistics) ? this.detailModel.oddsStatistics : [];
+    },
+    combinationIds() {
+      return Array.isArray(this.detailModel.combinationIds) ? this.detailModel.combinationIds : [];
+    },
     manualCombinationRows() {
       return Array.isArray(this.detailModel.manualCombinations) ? this.detailModel.manualCombinations : [];
     },
+    manualCombinationIds() {
+      return this.manualCombinationRows
+        .map((combination) => combination && combination.combinationId)
+        .filter((combinationId) => combinationId !== null && combinationId !== undefined);
+    },
     planContextItems() {
       // 关联比赛之后紧接着展示组合数量和记录更新人，便于从方案摘要直接核对关联规模与最近维护者。
-      const regularCount = Array.isArray(this.detailModel.combinationIds)
-        ? this.detailModel.combinationIds.length : this.combinationRows.length;
+      const regularCount = this.combinationIds.length || this.combinationRows.length;
       return [
-        { label: '关联比赛', value: (this.detailModel.matches || []).length + ' 场', icon: 'el-icon-football' },
+        { label: '关联比赛', value: this.detailMatches.length + ' 场', icon: 'el-icon-football' },
         { label: '关联回报组合', value: `${regularCount} + ${this.manualCombinationRows.length} 条`, icon: 'el-icon-connection' },
         { label: '记录更新人', value: formatAuditActor(this.detailModel.updateBy), icon: 'el-icon-user' },
         { label: '最近更新', value: this.parseTime(this.detailModel.updateTime, '{y}-{m}-{d} {h}:{i}:{s}') || '-', icon: 'el-icon-refresh' },
@@ -264,7 +312,7 @@ export default {
     },
     // 详情接口只返回组合主键；按主键补全标题和指标，供只读抽屉展示与打开详情。
     loadCombinationRows() {
-      const ids = [...new Set((this.detailModel.combinationIds || []).filter((id) => id !== null && id !== undefined))];
+      const ids = [...new Set(this.combinationIds.filter((id) => id !== null && id !== undefined))];
       const loadSerial = ++this.combinationLoadSerial;
       if (!ids.length) {
         this.combinationRows = [];
@@ -293,6 +341,76 @@ export default {
       this.selectedCombination = { ...row };
       this.selectedCombinationId = row.combinationId;
       this.combinationDetailVisible = true;
+    },
+    // 场次列打开独立比赛清单；缺少快照时按组合主键补齐，不复用组合详情抽屉。
+    openMatchList(row) {
+      if (!row) return;
+      const label = row.combinationTitle || row.combinationCode || row.combinationId || "当前组合";
+      this.matchListContext = `回报组合「${label}」`;
+      this.matchListRows = this.extractMatchRows(row);
+      this.matchListVisible = true;
+      if (this.matchListRows.length || row.combinationId === null || row.combinationId === undefined) {
+        this.matchListLoading = false;
+        return;
+      }
+      this.matchListLoading = true;
+      getCombination(row.combinationId).then((response) => {
+        this.matchListRows = this.extractMatchRows(response && response.data);
+      }).catch(() => {
+        // 统一异常提示由请求拦截器处理，抽屉保留空态。
+      }).finally(() => {
+        this.matchListLoading = false;
+      });
+    },
+    extractMatchRows(source) {
+      const detail = source || {};
+      let matches = [];
+      if (Array.isArray(detail.matches)) {
+        matches = detail.matches;
+      } else if (Array.isArray(detail.matchList)) {
+        matches = detail.matchList;
+      } else if (Array.isArray(detail.oddsStatistics)) {
+        matches = detail.oddsStatistics;
+      }
+      const seen = new Set();
+      return matches.filter((match) => {
+        if (!match) return false;
+        const key = match.matchId ?? [
+          match.homeTeamName || "",
+          match.awayTeamName || "",
+          match.matchTime || "",
+        ].join("|");
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    },
+    // 手动补充组合可能来自旧快照，场次字段统一先还原为数组再计数。
+    countRowMatches(row) {
+      return this.extractMatchRows(row).length;
+    },
+    // 倍率统计中的比赛与来源组合均可点击，直接打开对应详情抽屉，不离开方案详情。
+    openStatsMatchDetail(row) {
+      if (!row || row.matchId === null || row.matchId === undefined) {
+        return;
+      }
+      this.statsMatchSnapshot = { ...row };
+      this.statsMatchId = row.matchId;
+      this.statsMatchDetailVisible = true;
+    },
+    openStatsCombinationDetail(row) {
+      this.openCombinationDetail(row);
+    },
+    // 手动补充组合没有通用组合详情契约，按主键回查方案详情快照后打开专用只读抽屉。
+    openStatsManualCombinationDetail(row) {
+      if (!row || row.combinationId === null || row.combinationId === undefined) {
+        return;
+      }
+      const combination = this.manualCombinationRows.find((item) => (
+        item && String(item.combinationId) === String(row.combinationId)
+      ));
+      this.selectedManualCombination = { ...(combination || row) };
+      this.manualDetailVisible = true;
     },
     openManualCombinationDetail(row) {
       this.selectedManualCombination = { ...(row || {}) };
@@ -371,6 +489,43 @@ export default {
     display: flex;
     justify-content: center;
   }
+}
+
+/* 场次数字统一为可下钻按钮，与回报组合列表和方案列表保持同一交互语义。 */
+.plan-match-count-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  min-height: 27px;
+  padding: 3px 9px;
+  font-size: 13px;
+  font-weight: 720;
+  color: #23995a;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  transition: color .22s ease, background-color .22s ease, box-shadow .28s ease, transform .18s ease;
+
+  &:hover,
+  &:focus-visible {
+    color: #177b48;
+    background: #e9f9f0;
+    box-shadow: 0 5px 13px rgba(46, 204, 113, .18), inset 0 0 0 1px #cdecdd;
+    outline: none;
+    transform: translateY(-2px);
+  }
+
+  &:active {
+    transform: translateY(0) scale(.95);
+  }
+}
+
+.plan-match-count-zero {
+  font-size: 13px;
+  font-weight: 700;
+  color: #a4b0aa;
 }
 
 .plan-detail-metric-groups {

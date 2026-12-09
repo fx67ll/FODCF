@@ -31,11 +31,14 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="信息点标题" prop="pointTitle" min-width="180" show-overflow-tooltip />
-          <el-table-column label="关联对象" min-width="240" show-overflow-tooltip>
+          <el-table-column label="信息点标题" prop="pointTitle" min-width="180" show-overflow-tooltip
+            class-name="dortmund-long-text-cell" align="left" />
+          <el-table-column label="关联对象" min-width="240" show-overflow-tooltip class-name="dortmund-long-text-cell"
+            align="left">
             <template slot-scope="scope">{{ formatAssociation(scope.row) }}</template>
           </el-table-column>
-          <el-table-column label="信息来源" prop="sourceName" min-width="120" show-overflow-tooltip />
+          <el-table-column label="信息来源" prop="sourceName" min-width="120" show-overflow-tooltip
+            class-name="dortmund-long-text-cell" align="left" />
           <el-table-column label="状态" width="90" align="center">
             <template slot-scope="scope">
               <el-tag size="mini" :type="scope.row.pointStatus === '1' ? 'info' : 'success'" effect="plain">
@@ -64,7 +67,7 @@
       </div>
       <el-form class="info-prompt-target-form" label-width="88px" size="small">
         <el-form-item label="所属赛季" required>
-          <dortmund-season-select v-model="promptSeasonId" width="100%" @loaded="handlePromptSeasonLoaded" />
+          <dortmund-season-select v-model="promptSeasonId" width="100%" clearable @loaded="handlePromptSeasonLoaded" />
         </el-form-item>
         <el-form-item label="目标球队" required>
           <div class="info-prompt-target-picker">
@@ -112,8 +115,8 @@
         <p>字段名保持英文 camelCase。T 类型填写赛季名称和球队编码；M 类型填写比赛编码，两类归属字段不可混用。</p>
       </div>
       <el-table :data="fieldDescriptions" size="mini" border max-height="420" class="json-import-field-table">
-        <el-table-column prop="key" label="字段" width="160" />
-        <el-table-column prop="label" label="业务名称" width="130" />
+        <el-table-column prop="key" label="字段" width="160" align="center" />
+        <el-table-column prop="label" label="业务名称" width="130" align="center" />
         <el-table-column label="必填" width="70" align="center">
           <template slot-scope="scope">
             <el-tag size="mini" :type="scope.row.required ? 'danger' : 'info'" effect="plain">
@@ -121,7 +124,8 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="description" label="说明" min-width="300" />
+        <el-table-column prop="description" label="说明" min-width="300" class-name="dortmund-long-text-cell"
+          align="left" />
       </el-table>
     </dortmund-import-auxiliary-drawer>
 
@@ -272,12 +276,14 @@ export default {
       const target = this.promptTarget;
       if (!target) return "尚未选择采集范围";
       if (target.collectionType === "team") {
-        const codes = target.teams.map((team) => team.teamCode).filter(Boolean).join(",");
-        return `${target.seasonName} · ${target.teams.length} 支球队 · ${codes}`;
+        const teams = Array.isArray(target.teams) ? target.teams : [];
+        const codes = teams.map((team) => team.teamCode).filter(Boolean).join(",");
+        return `${target.seasonName} · ${teams.length} 支球队 · ${codes}`;
       }
       if (target.collectionType === "match") {
-        const codes = target.matches.map((match) => match.matchCode).filter(Boolean).join(",");
-        return `${target.matches.length} 场比赛 · ${codes}`;
+        const matches = Array.isArray(target.matches) ? target.matches : [];
+        const codes = matches.map((match) => match.matchCode).filter(Boolean).join(",");
+        return `${matches.length} 场比赛 · ${codes}`;
       }
       return "尚未选择采集范围";
     },
