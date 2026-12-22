@@ -130,7 +130,7 @@
                 :aria-pressed="analysisPath === 'internal' ? 'true' : 'false'" @click="selectAnalysisPath('internal')">
                 <span class="path-card-icon"><i class="el-icon-cpu"></i></span>
                 <span class="path-card-copy">
-                  <strong>内部系统分析</strong>
+                  <strong>内部系统分析 <em>默认</em></strong>
                   <small>提交后由系统内部异步执行 AI 分析，候选结果直接回到本页</small>
                 </span>
                 <i class="el-icon-success path-card-check" v-if="analysisPath === 'internal'"></i>
@@ -139,7 +139,7 @@
                 :aria-pressed="analysisPath === 'manual' ? 'true' : 'false'" @click="selectAnalysisPath('manual')">
                 <span class="path-card-icon"><i class="el-icon-document-add"></i></span>
                 <span class="path-card-copy">
-                  <strong>人工导出分析 <em>默认</em></strong>
+                  <strong>人工导出分析</strong>
                   <small>冻结同一业务快照并下载第三方 AI 任务，导入标准 JSON 后回到本页</small>
                 </span>
                 <i class="el-icon-success path-card-check" v-if="analysisPath === 'manual'"></i>
@@ -443,8 +443,8 @@
                   </span>
                 </div>
                 <div class="quick-objective-chips">
-                  <el-tooltip v-for="(preset, index) in quickObjectivePresets" :key="preset.id"
-                    :content="preset.text" placement="top" :open-delay="220">
+                  <el-tooltip v-for="(preset, index) in quickObjectivePresets" :key="preset.id" :content="preset.text"
+                    placement="top" :open-delay="220">
                     <button type="button" class="quick-objective-chip"
                       :class="{ 'is-active': isQuickObjectiveActive(preset), 'is-pulse': quickObjectivePulseId === preset.id }"
                       :style="{ animationDelay: `${index * 42}ms` }"
@@ -469,8 +469,7 @@
                 </div>
               </div>
               <div class="supplementary-list">
-                <div class="supplementary-item" v-for="(item, index) in supplementaryObjectiveList"
-                  :key="index">
+                <div class="supplementary-item" v-for="(item, index) in supplementaryObjectiveList" :key="index">
                   <el-input :value="item" @input="handleSupplementaryObjectiveInput(index, $event)"
                     :maxlength="objectiveLimits.maxSingleLength" show-word-limit
                     :placeholder="`第 ${index + 1} 条补充目标，例如：优先选择主场优势明显的比赛`" />
@@ -3892,7 +3891,7 @@ export default {
   transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease,
     box-shadow 0.2s ease, transform 0.2s ease;
 
-  > i:first-child {
+  >i:first-child {
     font-size: 13px;
     color: #54a87a;
   }
@@ -3936,7 +3935,7 @@ export default {
     border-color: #8ed4ad;
     box-shadow: 0 4px 12px rgba(46, 148, 95, 0.12), inset 0 0 0 1px rgba(46, 204, 113, 0.08);
 
-    > i:first-child,
+    >i:first-child,
     .quick-objective-chip-action {
       color: #1fa75a;
     }
@@ -3956,7 +3955,7 @@ export default {
   line-height: 1.4;
   color: #8a9b92;
 
-  > span:last-child {
+  >span:last-child {
     flex-shrink: 0;
     transition: color 0.2s ease;
 
@@ -4040,6 +4039,7 @@ export default {
 }
 
 @keyframes quickObjectiveChipPulse {
+
   0%,
   100% {
     transform: scale(1);
@@ -4052,6 +4052,7 @@ export default {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .quick-objective-chip,
   .quick-objective-chip.is-pulse {
     opacity: 1;
